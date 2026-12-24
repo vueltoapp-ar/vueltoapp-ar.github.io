@@ -5,6 +5,17 @@ const pesos = (n) => '$' + Math.round(n).toLocaleString('es-AR');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.documentElement.classList.remove('sinjs');
+
+// aparición suave de los elementos a medida que se baja
+(function aparecer() {
+  const grupos = [
+    ['.portada-texto > *', .08], ['.escena', 0], ['.cinta-dato, .cinta-banda', .1], ['#ofertas .encabezado, #filtros, #carrusel, #paginas', .08],
+    ['#como .encabezado', 0], ['#pasos li', .08], ['.vitrina', .1], ['.apoyo-caja', 0], ['.canal', 0], ['.pie-grilla > *', .07], ['.pie-base, .pie-palabra', .1],
+  ];
+  const obs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visto'); obs.unobserve(e.target); } }), {threshold: .1, rootMargin: '0px 0px -6% 0px'});
+  grupos.forEach(([sel, paso]) => $$(sel).forEach((el, i) => { el.classList.add('aparece'); el.style.setProperty('--d', (i * paso).toFixed(2) + 's'); obs.observe(el); }));
+})();
 
 // ---------- datos: solo links a Mercado Libre y fotos de su CDN; todo lo demás se descarta ----------
 const HOSTS_LINK = /^(www\.)?mercadolibre\.com\.ar$|^articulo\.mercadolibre\.com\.ar$|^(www\.)?mercadolibre\.com$|^meli\.la$/;
