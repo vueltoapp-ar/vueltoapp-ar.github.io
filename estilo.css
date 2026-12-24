@@ -62,8 +62,8 @@ nav .opc:hover{opacity:1}
 
 /* escena: el cielo solo detrás del producto */
 .escena{position:relative;overflow:hidden;min-height:760px;isolation:isolate}
-.cielo{position:absolute;inset:0;z-index:-1;background:#7FA7D9 url(cielo.jpg) center 85%/cover no-repeat;filter:saturate(.72) brightness(1.08);transform:scale(1.05);transform-origin:center bottom;animation:respira 26s ease-in-out infinite alternate}
-.cielo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 55%,rgba(255,255,255,0))}
+.cielo{position:absolute;inset:0;z-index:-1;background:#6F8FBF url(fondo.jpg) 55% 0/auto 150% no-repeat;transform:scale(1.04);transform-origin:center bottom;animation:respira 26s ease-in-out infinite alternate}
+.cielo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(20,40,80,.06))}
 @keyframes respira{to{transform:scale(1.12) translateY(-1.5%)}}
 .bo{position:absolute;top:calc(50% - 215px);left:30%;right:32px;height:430px;background:rgba(255,255,255,.96);border-radius:18px;box-shadow:0 40px 90px rgba(20,40,80,.28);overflow:hidden;color:var(--tinta);font-size:12px;line-height:1.35}
 .bo .ventana-barra{height:34px}
@@ -454,6 +454,7 @@ footer{padding-top:24px;color:var(--tinta2);font-size:14px;overflow:hidden}
   nav .opc{display:none}
   .portada-grilla{grid-template-columns:1fr;min-height:0}
   .portada-texto{padding:104px 20px 36px}
+  .cielo{background-size:auto 120%;background-position:50% 100%}
   .escena{min-height:660px;margin:0 max(12px,env(safe-area-inset-left));border-radius:28px;clip-path:inset(0 round 28px)}
   .bo{display:block;top:22px;left:calc(50% - 168px);right:auto;width:560px;height:430px;transform:scale(.6);transform-origin:top left;border-radius:22px}
   .telefono{left:14px;top:214px;transform:scale(.64);transform-origin:top left}
