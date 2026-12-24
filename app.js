@@ -25,7 +25,7 @@ function limpiar(o) {
   const ahora = num(o.ahora, 1e9), pct = num(o.pct, 99);
   if (!link || !fotos.length || ahora === null || pct === null) return null;
   const ficha = Array.isArray(o.ficha) ? o.ficha.slice(0, 12).map((f) => Array.isArray(f) ? [texto(f[0], 40), texto(String(f[1] ?? ''), 80)] : null).filter((f) => f && f[0] && f[1]) : [];
-  const historial = Array.isArray(o.historial) ? o.historial.slice(-120).map((p) => Array.isArray(p) ? num(p[1], 1e9) : null).filter((v) => v !== null) : [];
+  const historial = Array.isArray(o.historial) ? o.historial.slice(-120).filter((p) => Array.isArray(p) && /^\d{4}-\d{2}-\d{2}$/.test(p[0]) && num(p[1], 1e9) !== null).map((p) => [p[0], p[1]]) : [];
   return { id: texto(o.id, 40).replace(/[^\w-]/g, ''), nombre: texto(o.nombre, 160), titulo: texto(o.titulo, 120), ahora, pct, antes: num(o.antes, 1e9),
     cuotas: num(o.cuotas, 48), envio: texto(o.envio, 60) || null, rubro: texto(o.rubro, 30), link, fotos, foto: fotos[0], fecha: texto(o.fecha, 10),
     datos: lista(o.datos, 6, 120), frase: texto(o.frase, 220), ficha, garantia: texto(o.garantia, 80), incluye: texto(o.incluye, 120), ideal: texto(o.ideal, 120), historial };
@@ -52,34 +52,48 @@ document.addEventListener('error', (e) => {
   if (caja) caja.remove(); else im.style.visibility = 'hidden';
 }, true);
 
-// ---------- historial de precio (real si lo tenemos; si no, precio habitual contra hoy) ----------
+// ---------- análisis de precio: historial real si lo tenemos; si no, precio de lista contra hoy (nunca datos inventados) ----------
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const fechaCorta = (f) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f || ''); return m ? `${Number(m[3])} ${MESES[Number(m[2]) - 1]}` : ''; };
 let idGraf = 0;
-function grafico(o, w = 300, h = 70) {
-  let v = o.historial.length >= 4 ? o.historial.slice() : (o.antes && o.antes > o.ahora ? [o.antes, o.antes, o.antes, o.antes, o.antes, o.antes, o.antes, o.ahora, o.ahora] : null);
-  if (!v) return null;
-  if (v[v.length - 1] !== o.ahora) v.push(o.ahora);
-  const max = Math.max(...v), min = Math.min(...v), rango = max - min || 1;
-  const pts = v.map((y, i) => [i / (v.length - 1) * w, 6 + (1 - (y - min) / rango) * (h - 14)]);
-  // escalones suaves: el precio se mantiene y después baja
-  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`, largo = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], xm = (x0 + x1) / 2;
-    d += ` C${xm.toFixed(1)} ${y0.toFixed(1)} ${xm.toFixed(1)} ${y1.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-    largo += Math.hypot(x1 - x0, y1 - y0) * 1.08;
-  }
-  const g = 'g' + (++idGraf), [ux, uy] = pts[pts.length - 1];
+function curvaReal(o, w, h) {
+  const pts = o.historial.map((p) => p[1]);
+  if (pts[pts.length - 1] !== o.ahora) pts.push(o.ahora);
+  const max = Math.max(...pts), min = Math.min(...pts), rango = max - min || 1, prom = pts.reduce((a, b) => a + b, 0) / pts.length;
+  const Y = (v) => 8 + (1 - (v - min) / rango) * (h - 18);
+  const xy = pts.map((v, i) => [i / (pts.length - 1) * w, Y(v)]);
+  let d = `M${xy[0][0].toFixed(1)} ${xy[0][1].toFixed(1)}`, largo = 0;
+  for (let i = 1; i < xy.length; i++) { const [x0, y0] = xy[i - 1], [x1, y1] = xy[i]; d += ` L${x1.toFixed(1)} ${y1.toFixed(1)}`; largo += Math.hypot(x1 - x0, y1 - y0); }
+  const g = 'g' + (++idGraf), [ux, uy] = xy[xy.length - 1], im = pts.indexOf(min);
   const svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="--largo:${Math.ceil(largo) + 10}">
-    <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B5592" stop-opacity=".18"/><stop offset="1" stop-color="#2B5592" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B5592" stop-opacity=".2"/><stop offset="1" stop-color="#2B5592" stop-opacity="0"/></linearGradient></defs>
+    <line class="area" x1="0" x2="${w}" y1="${Y(prom).toFixed(1)}" y2="${Y(prom).toFixed(1)}" stroke="#98A1B2" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
     <path class="area" d="${d} L${w} ${h} L0 ${h} Z" fill="url(#${g})"/>
     <path class="curva" d="${d}" vector-effect="non-scaling-stroke"/>
+    <circle class="area" cx="${xy[im][0].toFixed(1)}" cy="${xy[im][1].toFixed(1)}" r="3" fill="#fff" stroke="#2B5592" stroke-width="1.5"/>
     <circle class="area" cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="4" fill="#2B5592" stroke="#fff" stroke-width="2"/></svg>`;
-  return { svg, real: o.historial.length >= 4, dias: o.historial.length };
+  return { svg, min, max, prom, n: o.historial.length, desde: fechaCorta(o.historial[0][0]) };
 }
-function bloqueHist(o, clase) {
-  const g = grafico(o);
-  if (!g) return '';
-  const izq = g.real ? `Historial de precio · ${g.dias} días` : 'Precio habitual contra hoy';
-  return `<div class="${clase} dibujado"><div class="ti"><span>${izq}</span><b>Hoy ${pesos(o.ahora)}</b></div>${g.svg}</div>`;
+function analisis(o, modo = 'app') {
+  const real = o.historial.length >= 4;
+  const cuota = o.cuotas ? `${o.cuotas} × ${pesos(o.ahora / o.cuotas)}` : null;
+  if (real) {
+    const c = curvaReal(o, 300, modo === 'grande' ? 96 : 70);
+    const bajoProm = Math.round((1 - o.ahora / c.prom) * 100);
+    const veredicto = o.ahora <= c.min ? `Mínimo de ${c.n} días` : bajoProm > 0 ? `${bajoProm}% debajo del promedio` : 'Cerca de su promedio';
+    return `<div class="an ${modo}"><div class="an-ti"><span>Historial de precio · ${c.n} días</span><span class="an-veredicto">${veredicto}</span></div>
+      ${c.svg}<div class="an-eje"><span>${esc(c.desde)}</span><span>Promedio ${pesos(c.prom)}</span><span>Hoy</span></div>
+      <div class="an-datos"><div><small>Mínimo</small><b>${pesos(c.min)}</b></div><div><small>Máximo</small><b>${pesos(c.max)}</b></div><div><small>Hoy</small><b>${pesos(o.ahora)}</b></div></div></div>`;
+  }
+  if (!(o.antes && o.antes > o.ahora)) return '';
+  const w = Math.max(6, Math.round(o.ahora / o.antes * 100));
+  return `<div class="an ${modo}"><div class="an-ti"><span>Análisis del precio</span><span class="an-veredicto">-${o.pct}% hoy</span></div>
+    <div class="an-barras">
+      <div class="an-fila"><span>Precio de lista</span><span class="an-pista"><i style="--w:100%"></i></span><b>${pesos(o.antes)}</b></div>
+      <div class="an-fila hoy"><span>Hoy</span><span class="an-pista"><i style="--w:${w}%"></i></span><b>${pesos(o.ahora)}</b></div>
+    </div>
+    <div class="an-datos"><div><small>Ahorrás</small><b>${pesos(o.antes - o.ahora)}</b></div><div><small>Pagás</small><b>${w}% del total</b></div><div><small>${cuota ? 'Sin interés' : 'Envío'}</small><b>${esc(cuota || o.envio || 'Según vendedor')}</b></div></div>
+    ${modo === 'grande' ? '<p class="an-nota">Seguimos este precio todos los días: el historial va a aparecer acá a medida que se junta.</p>' : ''}</div>`;
 }
 
 // ---------- cabecera y palabra que se escribe sola ----------
@@ -201,22 +215,23 @@ function abrir(o) {
       ${o.fotos.length > 1 ? `<div class="d-miniaturas">${o.fotos.map((f, i) => `<button type="button" data-foto="${esc(f)}" class="${i ? '' : 'activa'}" data-quitar aria-label="Foto ${i + 1}">${img(f, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
     </div>
     <div class="d-info">
-      <span class="menos" style="align-self:flex-start">-${o.pct}% contra su precio habitual</span>
+      <span class="menos" style="align-self:flex-start">-${o.pct}% de descuento</span>
       <h2 id="d-titulo">${esc(o.nombre)}</h2>
       <div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>
       ${o.frase ? `<p class="d-frase">${esc(o.frase)}</p>` : ''}
       ${cond.length ? `<div class="d-condiciones">${cond.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
-      ${bloqueHist(o, 'd-hist')}
+      ${analisis(o, 'grande')}
       ${o.datos.length ? `<p class="d-titulo-lista">Lo que tenés que saber</p><div class="d-lista">${o.datos.map((d) => { const k = d.indexOf(':'); return k > 0 ? fila(d.slice(0, k), d.slice(k + 1).trim()) : `<div><b style="text-align:left">${esc(d)}</b></div>`; }).join('')}</div>` : ''}
       ${o.ficha.length ? `<p class="d-titulo-lista">Ficha técnica</p><div class="d-lista">${o.ficha.map(([k, v]) => fila(k, v)).join('')}</div>` : ''}
       ${o.incluye || o.ideal ? `<div class="d-lista">${fila('Incluye', o.incluye)}${fila('Ideal para', o.ideal)}</div>` : ''}
       <div class="d-acciones">
-        <a class="boton comprar" href="${esc(o.link)}" target="_blank" rel="sponsored noopener">Ver en Mercado Libre</a>
+        <a class="boton comprar" href="${esc(o.link)}" target="_blank" rel="sponsored noopener">Comprar en Mercado Libre</a>
+        <p class="d-apoyo">Si te sirvió, comprá desde este botón: te sale lo mismo y nos ayudás a seguir buscando ofertas.</p>
         <a class="boton tg" href="https://t.me/vueltoapp_ar" target="_blank" rel="noopener"><svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tg"/></svg><span>Recibir ofertas así en Telegram</span></a>
       </div>
-      <p class="d-nota">Link de afiliado. El precio y el stock los define el vendedor y pueden cambiar.</p>
+      <p class="d-nota">Link de afiliado · Precio y stock según el vendedor.</p>
     </div>`;
-  const hist = $('.d-hist', $('#detalle-hoja'));
+  const hist = $('.an', $('#detalle-hoja'));
   if (hist) { hist.classList.remove('dibujado'); requestAnimationFrame(() => requestAnimationFrame(() => hist.classList.add('dibujado'))); }
   $('#detalle').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -262,7 +277,7 @@ function armarApp(base) {
       <div class="a-cab"><div><small>Hola, buen día</small><b>Ofertas de hoy</b></div><img src="marca.png" alt=""></div>
       <div class="a-busca">${ICO.lupa}<span class="a-q"></span></div>
       <div class="a-chips">${rubrosApp.map((r, i) => `<span class="${i ? '' : 'on'}">${esc(r)}</span>`).join('')}</div>
-      <div class="a-orden"><span>Ordenado por <b>descuento real</b></span><span>${base.length} ofertas</span></div>
+      <div class="a-orden"><span>Ordenado por <b>mayor descuento</b></span><span>${base.length} ofertas</span></div>
       <div class="a-lista"><div class="a-pista">${base.map((o, i) => `
         <div class="a-item" data-i="${i}"><span class="r">${i + 1}</span><span class="ph">${img(o.foto)}</span>
           <div><div class="nm">${esc(corto(o))}</div><div class="pr"><b>${pesos(o.ahora)}</b><span class="pill">-${o.pct}%</span></div>
@@ -291,8 +306,8 @@ function fichaApp(o) {
     <div class="f-cuerpo">
       <h4>${esc(o.nombre)}</h4>
       <div class="f-precio"><b>${pesos(o.ahora)}</b>${o.antes && o.antes > o.ahora ? `<s>${pesos(o.antes)}</s>` : ''}</div>
-      <span class="f-real">${ICO.baja.replace('<svg', '<svg width="12" height="12"')}-${o.pct}% contra su precio habitual</span>
-      ${bloqueHist(o, 'f-hist').replace(' dibujado', '')}
+      <span class="f-real">${ICO.baja.replace('<svg', '<svg width="12" height="12"')}-${o.pct}% de descuento hoy</span>
+      ${analisis(o, 'app')}
       <div class="f-filas">${filas.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
     </div>
     <div class="f-comprar"><div class="bt"><i></i><span>Comprar en Mercado Libre</span></div><small>Link de afiliado · Compra Protegida</small></div>`;
@@ -330,7 +345,7 @@ async function demoApp(base) {
     await dormir(260);
     items[k].classList.remove('apretado');
     ficha.innerHTML = fichaApp(o);
-    const cuerpo = $('.f-cuerpo', ficha), fotos = $$('.f-fotos img', ficha), puntos = $$('.f-puntos i', ficha), hist = $('.f-hist', ficha);
+    const cuerpo = $('.f-cuerpo', ficha), fotos = $$('.f-fotos img', ficha), puntos = $$('.f-puntos i', ficha), hist = $('.an', ficha);
     app.classList.add('ficha-on'); escena.classList.add('en-ficha');
     aviso.classList.remove('ver');
     await dormir(700);
@@ -376,17 +391,17 @@ function escenasVitrina(base) {
     </div>`,
     `<div class="esc">
       <div class="v-chips" style="margin-top:0">${rubrosV.map((r, i) => `<span class="${i ? '' : 'on'}">${esc(r)}</span>`).join('')}</div>
-      <div class="v-barra-orden"><span>${top.length} resultados</span><b>Mayor descuento real <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></b></div>
-      ${top.slice(0, 4).map((x, i) => `<div class="v-rank" style="transition-delay:${.15 + i * .1}s"><span class="r">${i + 1}</span><span class="ph">${img(x.foto)}</span><div style="min-width:0"><b>${esc(corto(x))}</b><small>${pesos(x.ahora)}${x.antes ? ` · antes ${pesos(x.antes)}` : ''}</small></div><div><div class="v-medidor"><i data-w="${Math.round(x.pct / maxPct * 100)}"></i></div><small>-${x.pct}% real</small></div></div>`).join('')}
-      <p class="v-nota">${ICO.baja}<span>Comparamos el precio de hoy con nuestro historial de precios de ese producto. El precio tachado de la tienda no cuenta.</span></p>
+      <div class="v-barra-orden"><span>${top.length} resultados</span><b>Mayor descuento <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></b></div>
+      ${top.slice(0, 4).map((x, i) => `<div class="v-rank" style="transition-delay:${.15 + i * .1}s"><span class="r">${i + 1}</span><span class="ph">${img(x.foto)}</span><div style="min-width:0"><b>${esc(corto(x))}</b><small>${pesos(x.ahora)}${x.antes ? ` · antes ${pesos(x.antes)}` : ''}</small></div><div><div class="v-medidor"><i data-w="${Math.round(x.pct / maxPct * 100)}"></i></div><small>-${x.pct}%</small></div></div>`).join('')}
+      <p class="v-nota">${ICO.baja}<span>Cada oferta trae precio, descuento, cuotas y envío, para comparar de un vistazo.</span></p>
     </div>`,
     `<div class="esc"><div class="v-ficha">
       <span class="ph">${img(o.foto)}</span>
       <div style="min-width:0">
         <h5>${esc(o.nombre)}</h5>
         <div class="f-precio"><b>${pesos(o.ahora)}</b>${o.antes && o.antes > o.ahora ? `<s>${pesos(o.antes)}</s>` : ''}</div>
-        <span class="f-real">-${o.pct}% contra su precio habitual</span>
-        ${bloqueHist(o, 'f-hist').replace(' dibujado', '')}
+        <span class="f-real">-${o.pct}% de descuento hoy</span>
+        ${analisis(o, 'app')}
         <div class="f-filas">${o.cuotas ? `<div><span>Cuotas</span><b>${o.cuotas} sin interés de ${pesos(o.ahora / o.cuotas)}</b></div>` : ''}${filas}</div>
       </div></div></div>`,
     `<div class="esc"><div class="v-entrega">
@@ -414,7 +429,7 @@ function pasos(base) {
     lis.forEach((li, j) => { li.classList.toggle('activo', j === i); if (j === i) { const b = $('.barra-paso', li); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } });
     escs.forEach((e, j) => e.classList.toggle('on', j === i));
     $$('.v-medidor i', caja).forEach((m) => { m.style.width = i === 1 ? m.dataset.w + '%' : '0'; });
-    $$('.f-hist', caja).forEach((h) => h.classList.toggle('dibujado', i === 2));
+    $$('.an', caja).forEach((h) => h.classList.toggle('dibujado', i === 2));
     clearInterval(tipeo);
     const esc0 = escs[0], destino = $('.v-escribe', esc0);
     if (i === 0) { const t = esc0.dataset.termino; let n = 0; destino.textContent = ''; tipeo = setInterval(() => { destino.textContent = t.slice(0, ++n); if (n >= t.length) clearInterval(tipeo); }, QUIETO ? 0 : 90); }
@@ -453,18 +468,18 @@ function armarPanel(base) {
       <div class="bo-cab"><small>Panel</small><b>Radar de precios</b></div>
       <div class="bo-kpis">
         <div class="bo-kpi"><small>${ico('<rect x="4" y="4" width="16" height="16" rx="3"/>')}Ofertas vigentes</small><b data-cuenta="${ofertas.length}">0</b><span>elegidas hoy</span></div>
-        <div class="bo-kpi"><small>${ICO.baja}Descuento real</small><b data-cuenta="${prom}" data-suf="%">0%</b><span>promedio contra historial</span></div>
+        <div class="bo-kpi"><small>${ICO.baja}Descuento</small><b data-cuenta="${prom}" data-suf="%">0%</b><span>promedio de hoy</span></div>
         <div class="bo-kpi"><small>${ico('<path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/>')}Ahorro posible</small><b data-cuenta="${Math.round(ahorro)}" data-pesos="1">$0</b><span>sumando todas</span></div>
       </div>
       <div class="bo-fila">
-        <div class="bo-card"><div class="ti">Precio <span>${esc(corto(top))}</span></div>${bloqueHist(top, 'f-hist').replace(' dibujado', '')}</div>
+        <div class="bo-card"><div class="ti">Precio <span>${esc(corto(top))}</span></div>${analisis(top, 'mini')}</div>
         <div class="bo-card"><div class="ti">Por rubro</div><div class="bo-dona"><svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="34" stroke="#EEF1F5"/>${arcos}</svg>
           <div class="bo-leyenda">${partes.map(([r, n], i) => `<div><i style="background:${colores[i]}"></i>${esc(r)}<b>${Math.round(n / ofertas.length * 100)}%</b></div>`).join('')}</div></div></div>
       </div>
     </div>`;
   const bo = $('#bo'); bo.dataset.observa = ''; io.observe(bo);
   esperarVisible(bo).then(() => {
-    const h = $('.f-hist', bo); if (h) h.classList.add('dibujado');
+    const h = $('.an', bo); if (h) h.classList.add('dibujado');
     $$('.bo-dona circle[data-l]', bo).forEach((c) => c.setAttribute('stroke-dasharray', `${c.dataset.l} ${C}`));
     $$('[data-cuenta]', bo).forEach((el) => {
       const fin = Number(el.dataset.cuenta), t0 = performance.now();
@@ -478,7 +493,7 @@ function armarPanel(base) {
 // ---------- la cinta de ofertas que rota bajo la portada ----------
 function armarCinta() {
   const prom = Math.round(ofertas.reduce((s, o) => s + o.pct, 0) / ofertas.length);
-  $('#cinta-dato').innerHTML = `<b>${ofertas.length} ${ofertas.length === 1 ? 'oferta elegida' : 'ofertas elegidas'} hoy</b> con <b>${prom}% de descuento real</b> en promedio`;
+  $('#cinta-dato').innerHTML = `<b>${ofertas.length} ${ofertas.length === 1 ? 'oferta elegida' : 'ofertas elegidas'} hoy</b> con <b>${prom}% de descuento</b> en promedio`;
   const item = (o) => `<button type="button" class="cinta-item" data-id="${esc(o.id)}"><span class="ph">${img(o.foto)}</span><b>${esc(corto(o))}</b><span class="p">${pesos(o.ahora)}</span><span class="pill">-${o.pct}%</span></button>`;
   let tanda = ofertas.map(item).join('');
   while ((tanda.match(/cinta-item/g) || []).length < 10) tanda += ofertas.map(item).join('');
@@ -486,6 +501,18 @@ function armarCinta() {
   mov.innerHTML = tanda + tanda;
   mov.style.setProperty('--dur', Math.max(30, mov.children.length * 3.2) + 's');
   mov.addEventListener('click', (e) => { const b = e.target.closest('.cinta-item'); if (!b) return; const o = ofertas.find((x) => x.id === b.dataset.id); if (o) abrir(o); });
+}
+
+// ---------- entrar a Mercado Libre desde Vuelto (toda compra en las 24 h siguientes nos ayuda) ----------
+function atajo() {
+  for (const o of ofertas) {
+    const u = new URL(o.link), w = u.searchParams.get('matt_word'), t = u.searchParams.get('matt_tool');
+    if (w && t && /^[\w-]{1,40}$/.test(w) && /^\d{1,15}$/.test(t)) {
+      $('#atajo').href = `https://www.mercadolibre.com.ar/?matt_word=${encodeURIComponent(w)}&matt_tool=${encodeURIComponent(t)}`;
+      $('#apoyo').hidden = false;
+      return;
+    }
+  }
 }
 
 // ---------- armado ----------
@@ -503,6 +530,7 @@ function armar() {
   $('#sugerencias').innerHTML = rubros.slice(0, 4).map((r) => `<button type="button" data-r="${esc(r)}">${esc(nombreRubro(r))}</button>`).join('');
   $('#sugerencias').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; elegirRubro(b.dataset.r); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
   pintar();
+  atajo();
   const base = [...ofertas].sort((a, b) => b.pct - a.pct).slice(0, 5);
   if (base.length) { demoApp(base); pasos(base); armarPanel(base); armarCinta(); }
   desdeHash();
@@ -523,7 +551,7 @@ fetch('ofertas.json?v=' + Date.now(), { credentials: 'omit', cache: 'no-store' }
 if (top !== self) { try { top.location = self.location; } catch (e) { document.body.innerHTML = ''; } }
 
 // reconexión con Mercado Libre (solo si alguna vez hace falta): muestra el código de autorización para pegarlo en GitHub
-(function(){const c=new URLSearchParams(location.search).get('code');if(!c)return;history.replaceState(null,'',location.pathname);
+(function(){const c=new URLSearchParams(location.search).get('code');if(!c||!/^TG-[A-Za-z0-9_-]{10,200}$/.test(c))return;history.replaceState(null,'',location.pathname);
 const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(14,20,32,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50';
 d.innerHTML='<div style="background:#fff;border-radius:18px;padding:24px;max-width:480px;width:100%"><b>Código de Mercado Libre</b><p style="color:#6B7385">Copialo y pegalo en GitHub (acción conectar_ml). Vence en minutos.</p><input readonly style="width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font-family:monospace"></div>';
 d.querySelector('input').value=c;document.body.appendChild(d);})();
