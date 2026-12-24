@@ -98,7 +98,7 @@ function tipear(palabras) {
     setTimeout(paso, espera);
   })();
 }
-const palabra = (t) => { const w = t.split(/\s+/); let r = ''; for (const x of w) { if ((r + ' ' + x).trim().length > 14) break; r = (r + ' ' + x).trim(); } return (r || w[0].slice(0, 14)).toLowerCase(); };
+const palabra = (t) => { const w = t.split(/\s+/); let r = ''; for (const x of w) { if ((r + ' ' + x).trim().length > 12) break; r = (r + ' ' + x).trim(); } return (r || w[0].slice(0, 12)).toLowerCase(); };
 
 // ---------- búsqueda tolerante (sin tildes, palabras parciales y sinónimos comunes) ----------
 const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -428,6 +428,66 @@ function pasos(base) {
   esperarVisible(seccion).then(() => mostrar(0));
 }
 
+
+// ---------- el panel (backoffice imaginado) detrás del celular, con números reales del día ----------
+function armarPanel(base) {
+  const top = [...base].sort((a, b) => b.pct - a.pct)[0];
+  const prom = Math.round(ofertas.reduce((s, o) => s + o.pct, 0) / ofertas.length);
+  const ahorro = ofertas.reduce((s, o) => s + Math.max(0, (o.antes || o.ahora) - o.ahora), 0);
+  const cuenta = {};
+  ofertas.forEach((o) => { const r = nombreRubro(o.rubro) || 'Otros'; cuenta[r] = (cuenta[r] || 0) + 1; });
+  const partes = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const colores = ['#2B5592', '#7FA7D9', '#C9DAF0'], C = 2 * Math.PI * 34;
+  let acum = 0;
+  const arcos = partes.map(([r, n], i) => { const l = n / ofertas.length * C; const c = `<circle cx="43" cy="43" r="34" stroke="${colores[i]}" stroke-dasharray="0 ${C}" data-l="${l.toFixed(1)}" stroke-dashoffset="${(-acum).toFixed(1)}"/>`; acum += l; return c; }).join('');
+  const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  $('#bo-cuerpo').innerHTML = `
+    <aside class="bo-lado"><img src="palabra.png" alt=""><div class="bo-busca">${ICO.lupa}Buscar</div>
+      <div class="bo-nav">
+        <span class="on">${ico('<path d="M3 12h4l3-8 4 16 3-8h4"/>')}Radar</span>
+        <span>${ico('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/>')}Ofertas</span>
+        <span>${ico('<path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>')}Historial</span>
+        <span>${ico('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/>')}Alertas</span>
+      </div></aside>
+    <div class="bo-main">
+      <div class="bo-cab"><small>Panel</small><b>Radar de precios</b></div>
+      <div class="bo-kpis">
+        <div class="bo-kpi"><small>${ico('<rect x="4" y="4" width="16" height="16" rx="3"/>')}Ofertas vigentes</small><b data-cuenta="${ofertas.length}">0</b><span>elegidas hoy</span></div>
+        <div class="bo-kpi"><small>${ICO.baja}Descuento real</small><b data-cuenta="${prom}" data-suf="%">0%</b><span>promedio contra historial</span></div>
+        <div class="bo-kpi"><small>${ico('<path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/>')}Ahorro posible</small><b data-cuenta="${Math.round(ahorro)}" data-pesos="1">$0</b><span>sumando todas</span></div>
+      </div>
+      <div class="bo-fila">
+        <div class="bo-card"><div class="ti">Precio <span>${esc(corto(top))}</span></div>${bloqueHist(top, 'f-hist').replace(' dibujado', '')}</div>
+        <div class="bo-card"><div class="ti">Por rubro</div><div class="bo-dona"><svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="34" stroke="#EEF1F5"/>${arcos}</svg>
+          <div class="bo-leyenda">${partes.map(([r, n], i) => `<div><i style="background:${colores[i]}"></i>${esc(r)}<b>${Math.round(n / ofertas.length * 100)}%</b></div>`).join('')}</div></div></div>
+      </div>
+    </div>`;
+  const bo = $('#bo'); bo.dataset.observa = ''; io.observe(bo);
+  esperarVisible(bo).then(() => {
+    const h = $('.f-hist', bo); if (h) h.classList.add('dibujado');
+    $$('.bo-dona circle[data-l]', bo).forEach((c) => c.setAttribute('stroke-dasharray', `${c.dataset.l} ${C}`));
+    $$('[data-cuenta]', bo).forEach((el) => {
+      const fin = Number(el.dataset.cuenta), t0 = performance.now();
+      const f = (t) => { const k = QUIETO ? 1 : Math.min(1, (t - t0) / 1400), v = fin * (1 - Math.pow(1 - k, 3));
+        el.textContent = el.dataset.pesos ? pesos(v) : Math.round(v) + (el.dataset.suf || ''); if (k < 1) requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+    });
+  });
+}
+
+// ---------- la cinta de ofertas que rota bajo la portada ----------
+function armarCinta() {
+  const prom = Math.round(ofertas.reduce((s, o) => s + o.pct, 0) / ofertas.length);
+  $('#cinta-dato').innerHTML = `<b>${ofertas.length} ${ofertas.length === 1 ? 'oferta elegida' : 'ofertas elegidas'} hoy</b> con <b>${prom}% de descuento real</b> en promedio`;
+  const item = (o) => `<button type="button" class="cinta-item" data-id="${esc(o.id)}"><span class="ph">${img(o.foto)}</span><b>${esc(corto(o))}</b><span class="p">${pesos(o.ahora)}</span><span class="pill">-${o.pct}%</span></button>`;
+  let tanda = ofertas.map(item).join('');
+  while ((tanda.match(/cinta-item/g) || []).length < 10) tanda += ofertas.map(item).join('');
+  const mov = $('#cinta');
+  mov.innerHTML = tanda + tanda;
+  mov.style.setProperty('--dur', Math.max(30, mov.children.length * 3.2) + 's');
+  mov.addEventListener('click', (e) => { const b = e.target.closest('.cinta-item'); if (!b) return; const o = ofertas.find((x) => x.id === b.dataset.id); if (o) abrir(o); });
+}
+
 // ---------- armado ----------
 function elegirRubro(r) {
   rubro = r;
@@ -444,7 +504,7 @@ function armar() {
   $('#sugerencias').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; elegirRubro(b.dataset.r); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
   pintar();
   const base = [...ofertas].sort((a, b) => b.pct - a.pct).slice(0, 5);
-  if (base.length) { demoApp(base); pasos(base); }
+  if (base.length) { demoApp(base); pasos(base); armarPanel(base); armarCinta(); }
   desdeHash();
 }
 document.addEventListener('click', (e) => {
