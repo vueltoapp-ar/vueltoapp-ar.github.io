@@ -9,11 +9,13 @@ const HOST_FOTO = /^http2\.mlstatic\.com$/;
 const urlSegura = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && hosts.test(x.hostname) ? x.href : null; } catch (e) { return null; } };
 const num = (n, max) => (typeof n === 'number' && isFinite(n) && n >= 0 && n <= max ? n : null);
 const texto = (t, n) => (typeof t === 'string' ? t.slice(0, n) : '');
+// Mercado Libre bloquea el .jpg grande fuera de su sitio; el .webp de la misma foto sí se puede mostrar
+const webp = (u) => u && u.replace(/-[A-Z]\.(jpe?g|png|webp)$/i, '-F.webp');
 const lista = (a, n, largo) => (Array.isArray(a) ? a.slice(0, n).map((d) => texto(d, largo)).filter(Boolean) : []);
 function limpiar(o) {
   if (!o || typeof o !== 'object') return null;
   const link = urlSegura(o.link, HOSTS_LINK);
-  const fotos = [...new Set([o.foto, ...(Array.isArray(o.fotos) ? o.fotos : [])].map((f) => urlSegura(f, HOST_FOTO)).filter(Boolean))].slice(0, 8);
+  const fotos = [...new Set([o.foto, ...(Array.isArray(o.fotos) ? o.fotos : [])].map((f) => webp(urlSegura(f, HOST_FOTO))).filter(Boolean))].slice(0, 8);
   const ahora = num(o.ahora, 1e9), pct = num(o.pct, 99);
   if (!link || !fotos.length || ahora === null || pct === null) return null;
   const ficha = Array.isArray(o.ficha) ? o.ficha.slice(0, 12).map((f) => Array.isArray(f) ? [texto(f[0], 40), texto(String(f[1] ?? ''), 80)] : null).filter((f) => f && f[0] && f[1]) : [];
