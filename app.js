@@ -1,16 +1,19 @@
 'use strict';
-const $ = (s) => document.querySelector(s);
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const pesos = (n) => '$' + Math.round(n).toLocaleString('es-AR');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// solo se aceptan links a Mercado Libre y fotos de su CDN; todo lo demás se descarta
+// ---------- datos: solo links a Mercado Libre y fotos de su CDN; todo lo demás se descarta ----------
 const HOSTS_LINK = /^(www\.)?mercadolibre\.com\.ar$|^articulo\.mercadolibre\.com\.ar$|^(www\.)?mercadolibre\.com$|^meli\.la$/;
 const HOST_FOTO = /^http2\.mlstatic\.com$/;
 const urlSegura = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && hosts.test(x.hostname) ? x.href : null; } catch (e) { return null; } };
 const num = (n, max) => (typeof n === 'number' && isFinite(n) && n >= 0 && n <= max ? n : null);
 const texto = (t, n) => (typeof t === 'string' ? t.slice(0, n) : '');
-// Mercado Libre bloquea el .jpg grande fuera de su sitio; el .webp de la misma foto sí se puede mostrar
-// y no todas las variantes existen para cada foto: se prueban en orden y la imagen se quita solo si fallan todas
+// Mercado Libre bloquea el .jpg grande fuera de su sitio y no todas las variantes existen para cada foto:
+// se prueban en orden y la imagen se quita solo si fallan todas
 const webp = (u) => u && u.replace(/\/D_(NQ_NP_2X_|NQ_NP_|Q_NP_2X_|Q_NP_)?/, '/D_NQ_NP_2X_').replace(/-[A-Z]{1,2}\.(jpe?g|png|webp)$/i, '-F.webp');
 const VARIANTES = [['D_NQ_NP_2X_', '-F.webp'], ['D_NQ_NP_', '-F.webp'], ['D_NQ_NP_', '-W.webp'], ['D_NQ_NP_', '-O.webp'], ['D_NQ_NP_2X_', '-T.webp'], ['D_NQ_NP_', '-O.jpg']];
 const otra = (u, k) => u.replace(/\/D_NQ_NP_(2X_)?/, '/' + VARIANTES[k][0]).replace(/-[A-Z]{1,2}\.(jpe?g|png|webp)$/i, VARIANTES[k][1]);
@@ -22,73 +25,165 @@ function limpiar(o) {
   const ahora = num(o.ahora, 1e9), pct = num(o.pct, 99);
   if (!link || !fotos.length || ahora === null || pct === null) return null;
   const ficha = Array.isArray(o.ficha) ? o.ficha.slice(0, 12).map((f) => Array.isArray(f) ? [texto(f[0], 40), texto(String(f[1] ?? ''), 80)] : null).filter((f) => f && f[0] && f[1]) : [];
-  return { id: texto(o.id, 40), nombre: texto(o.nombre, 160), titulo: texto(o.titulo, 120), ahora, pct, antes: num(o.antes, 1e9),
+  const historial = Array.isArray(o.historial) ? o.historial.slice(-120).map((p) => Array.isArray(p) ? num(p[1], 1e9) : null).filter((v) => v !== null) : [];
+  return { id: texto(o.id, 40).replace(/[^\w-]/g, ''), nombre: texto(o.nombre, 160), titulo: texto(o.titulo, 120), ahora, pct, antes: num(o.antes, 1e9),
     cuotas: num(o.cuotas, 48), envio: texto(o.envio, 60) || null, rubro: texto(o.rubro, 30), link, fotos, foto: fotos[0], fecha: texto(o.fecha, 10),
-    datos: lista(o.datos, 6, 120), frase: texto(o.frase, 220), ficha, garantia: texto(o.garantia, 80), incluye: texto(o.incluye, 120), ideal: texto(o.ideal, 120) };
+    datos: lista(o.datos, 6, 120), frase: texto(o.frase, 220), ficha, garantia: texto(o.garantia, 80), incluye: texto(o.incluye, 120), ideal: texto(o.ideal, 120), historial };
 }
 const RUBROS = {'tecnología':'Tecnología','belleza':'Belleza','hogar':'Hogar','deportes':'Deportes','moda':'Moda','juguetes':'Juguetes','videojuegos':'Videojuegos','ofertas':'Otros'};
+const nombreRubro = (r) => RUBROS[r] || (r ? r[0].toUpperCase() + r.slice(1) : '');
 let ofertas = [], rubro = '';
-const nombreCorto = (o) => o.titulo || o.nombre;
+const corto = (o) => o.titulo || o.nombre;
+const img = (u, extra = '') => `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer" decoding="async" ${extra}>`;
+const ICO = {
+  flecha: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  escudo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></svg>',
+  baja: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/></svg>',
+};
 
-// imagen que falla: la tarjeta (o la miniatura) desaparece, nunca queda un hueco
+// imagen que falla: se prueba la siguiente variante; si no queda ninguna, su tarjeta desaparece
 document.addEventListener('error', (e) => {
-  const img = e.target;
-  if (!(img instanceof HTMLImageElement)) return;
-  const k = Number(img.dataset.k || 0) + 1;
-  if (img.src.includes('mlstatic.com') && k < VARIANTES.length) { img.dataset.k = k; img.src = otra(img.src, k); return; }
-  const caja = img.closest('[data-quitar]');
-  if (caja) caja.remove();
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement)) return;
+  const k = Number(im.dataset.k || 0) + 1;
+  if (im.src.includes('mlstatic.com') && k < VARIANTES.length) { im.dataset.k = k; im.src = otra(im.src, k); return; }
+  const caja = im.closest('[data-quitar]');
+  if (caja) caja.remove(); else im.style.visibility = 'hidden';
 }, true);
 
-// cabecera transparente sobre el cielo, vidrio al bajar
+// ---------- historial de precio (real si lo tenemos; si no, precio habitual contra hoy) ----------
+let idGraf = 0;
+function grafico(o, w = 300, h = 70) {
+  let v = o.historial.length >= 4 ? o.historial.slice() : (o.antes && o.antes > o.ahora ? [o.antes, o.antes, o.antes, o.antes, o.antes, o.antes, o.antes, o.ahora, o.ahora] : null);
+  if (!v) return null;
+  if (v[v.length - 1] !== o.ahora) v.push(o.ahora);
+  const max = Math.max(...v), min = Math.min(...v), rango = max - min || 1;
+  const pts = v.map((y, i) => [i / (v.length - 1) * w, 6 + (1 - (y - min) / rango) * (h - 14)]);
+  // escalones suaves: el precio se mantiene y después baja
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`, largo = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], xm = (x0 + x1) / 2;
+    d += ` C${xm.toFixed(1)} ${y0.toFixed(1)} ${xm.toFixed(1)} ${y1.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    largo += Math.hypot(x1 - x0, y1 - y0) * 1.08;
+  }
+  const g = 'g' + (++idGraf), [ux, uy] = pts[pts.length - 1];
+  const svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="--largo:${Math.ceil(largo) + 10}">
+    <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B5592" stop-opacity=".18"/><stop offset="1" stop-color="#2B5592" stop-opacity="0"/></linearGradient></defs>
+    <path class="area" d="${d} L${w} ${h} L0 ${h} Z" fill="url(#${g})"/>
+    <path class="curva" d="${d}" vector-effect="non-scaling-stroke"/>
+    <circle class="area" cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="4" fill="#2B5592" stroke="#fff" stroke-width="2"/></svg>`;
+  return { svg, real: o.historial.length >= 4, dias: o.historial.length };
+}
+function bloqueHist(o, clase) {
+  const g = grafico(o);
+  if (!g) return '';
+  const izq = g.real ? `Historial de precio · ${g.dias} días` : 'Precio habitual contra hoy';
+  return `<div class="${clase} dibujado"><div class="ti"><span>${izq}</span><b>Hoy ${pesos(o.ahora)}</b></div>${g.svg}</div>`;
+}
+
+// ---------- cabecera y palabra que se escribe sola ----------
 const cab = $('#cabecera');
 const vidrio = () => cab.classList.toggle('vidrio', scrollY > 40);
 addEventListener('scroll', vidrio, {passive: true}); vidrio();
-
-// palabra que se escribe sola
 function tipear(palabras) {
   const el = $('#tipeo'); let i = 0, j = 0, borrando = false;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = palabras[0]; return; }
+  if (QUIETO) { el.textContent = palabras[0]; return; }
   (function paso() {
     const p = palabras[i % palabras.length];
     j += borrando ? -1 : 1; el.textContent = p.slice(0, j);
-    let espera = borrando ? 34 : 78;
-    if (!borrando && j === p.length) { borrando = true; espera = 1900; }
+    let espera = borrando ? 34 : 80;
+    if (!borrando && j === p.length) { borrando = true; espera = 2000; }
     else if (borrando && j === 0) { borrando = false; i++; espera = 320; }
     setTimeout(paso, espera);
   })();
 }
 const palabra = (t) => { const w = t.split(/\s+/); let r = ''; for (const x of w) { if ((r + ' ' + x).trim().length > 14) break; r = (r + ' ' + x).trim(); } return (r || w[0].slice(0, 14)).toLowerCase(); };
 
-function tarjeta(o) {
-  const linea = [o.cuotas ? `${o.cuotas} cuotas sin interés` : '', o.envio ? `Envío ${o.envio}` : ''].filter(Boolean).join(' · ');
-  return `<button class="tarjeta" type="button" data-id="${esc(o.id)}" data-quitar>
-    <div class="img"><img src="${esc(o.foto)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="menos">-${o.pct}%</span></div>
-    <div class="cuerpo">
-      <h4>${esc(nombreCorto(o))}</h4>
-      <div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>
-      ${linea ? `<div class="linea">${esc(linea)}</div>` : ''}
-      <span class="ver">Ver detalle</span>
-    </div></button>`;
+// ---------- búsqueda tolerante (sin tildes, palabras parciales y sinónimos comunes) ----------
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const SINONIMOS = {tablet: ['tab', 'ipad'], celular: ['smartphone', 'galaxy', 'iphone', 'motorola', 'xiaomi'], perfume: ['fragancia', 'eau', 'colonia', 'homem', 'parfum'],
+  juego: ['ps5', 'ps4', 'playstation', 'xbox', 'nintendo'], maquillaje: ['corrector', 'base', 'labial', 'mascara', 'rimmel'], notebook: ['laptop', 'portatil'], auriculares: ['headset', 'buds', 'airpods']};
+function coincide(o, q) {
+  const heno = norm([o.nombre, o.titulo, nombreRubro(o.rubro), ...o.datos, ...o.ficha.map((f) => f.join(' '))].join(' '));
+  const palabras = heno.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  return norm(q).split(/\s+/).filter(Boolean).every((t) => heno.includes(t) || palabras.some((w) => t.startsWith(w) && w.length >= 3)
+    || (SINONIMOS[t] || []).some((s) => heno.includes(s)) || Object.entries(SINONIMOS).some(([k, ss]) => ss.includes(t) && heno.includes(k)));
 }
-
 function filtradas() {
-  const q = $('#q').value.trim().toLowerCase();
-  const orden = $('#orden').value;
-  let l = ofertas.filter((o) => (!rubro || o.rubro === rubro) && (!q || (o.nombre + ' ' + o.titulo + ' ' + o.rubro).toLowerCase().includes(q)));
+  const q = $('#q').value.trim(), orden = $('#orden').value;
+  const l = ofertas.filter((o) => (!rubro || o.rubro === rubro) && (!q || coincide(o, q)));
   if (orden === 'pct') l.sort((a, b) => b.pct - a.pct);
   else if (orden === 'barato') l.sort((a, b) => a.ahora - b.ahora);
   else l.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
   return l;
 }
+
+// ---------- tarjetas y carrusel paginado ----------
+function tarjeta(o) {
+  const linea = [o.cuotas ? `${o.cuotas} cuotas sin interés` : '', o.envio ? `Envío ${o.envio}` : ''].filter(Boolean).join(' · ');
+  return `<button class="tarjeta" type="button" data-id="${esc(o.id)}" data-quitar>
+    <div class="img">${img(o.foto, 'loading="lazy"')}<span class="menos">-${o.pct}%</span></div>
+    <div class="cuerpo">
+      <h4>${esc(corto(o))}</h4>
+      <div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>
+      <div class="pie-t">${linea ? `<span class="linea">${esc(linea)}</span>` : ''}<span class="ver">Ver detalle ${ICO.flecha}</span></div>
+    </div></button>`;
+}
+const carr = { pagina: 0, paginas: 1, timer: null, pausa: false, T: 6000 };
+const porVista = () => Number(getComputedStyle($('#carrusel')).getPropertyValue('--n')) || 3;
 function pintar() {
   const l = filtradas();
   $('#grilla').innerHTML = l.length ? l.map(tarjeta).join('')
-    : ofertas.length ? '<div class="vacio"><b>No encontramos esa oferta hoy.</b>Probá con otra palabra, o sumate al canal y te avisamos cuando aparezca.</div>'
+    : ofertas.length ? '<div class="vacio"><b>No encontramos esa oferta hoy.</b>Probá con otra palabra o mirá todas las de hoy.<br><button type="button" data-limpiar>Ver todas las ofertas</button></div>'
     : '<div class="vacio"><b>Las ofertas de hoy están por salir.</b>Sumate al canal de Telegram y te llegan apenas las publicamos.</div>';
+  $('#carrusel').scrollLeft = 0;
+  carr.pagina = 0;
+  paginar();
 }
+function paginar() {
+  const n = $$('#grilla .tarjeta').length;
+  carr.paginas = Math.max(1, Math.ceil(n / porVista()));
+  if (carr.pagina >= carr.paginas) carr.pagina = 0;
+  $('#paginas').hidden = carr.paginas < 2;
+  $('#puntos').innerHTML = Array.from({length: carr.paginas}, (_, i) => `<button type="button" aria-label="Página ${i + 1}" class="${i === carr.pagina ? 'on' : ''}" data-p="${i}" style="--t:${carr.T}ms"></button>`).join('');
+  $('#ant').disabled = carr.pagina === 0; $('#sig').disabled = carr.pagina === carr.paginas - 1 && carr.paginas < 2;
+  programar();
+}
+function ir(p, suave = true) {
+  const tarjetas = $$('#grilla .tarjeta'), c = $('#carrusel');
+  carr.pagina = (p + carr.paginas) % carr.paginas;
+  const t = tarjetas[carr.pagina * porVista()];
+  if (t) c.scrollTo({left: t.offsetLeft - $('#grilla').offsetLeft, behavior: suave && !QUIETO ? 'smooth' : 'auto'});
+  paginar();
+}
+function programar() {
+  clearTimeout(carr.timer);
+  if (carr.paginas < 2 || carr.pausa || QUIETO) return;
+  carr.timer = setTimeout(() => ir(carr.pagina + 1), carr.T);
+}
+function pausar(si) { carr.pausa = si; $('#ofertas').classList.toggle('carrusel-pausa', si); if (!si) paginar(); else clearTimeout(carr.timer); }
+let tScroll;
+$('#carrusel').addEventListener('scroll', () => {
+  clearTimeout(tScroll);
+  tScroll = setTimeout(() => {
+    const t = $$('#grilla .tarjeta'); if (t.length < 2) return;
+    const paso = (t[1].offsetLeft - t[0].offsetLeft) * porVista();
+    const c = $('#carrusel'), fin = c.scrollLeft + c.clientWidth >= c.scrollWidth - 4;
+    const p = fin ? carr.paginas - 1 : Math.round(c.scrollLeft / paso);
+    if (p !== carr.pagina) { carr.pagina = p; paginar(); }
+  }, 120);
+}, {passive: true});
+['pointerenter', 'focusin', 'touchstart'].forEach((ev) => $('#carrusel').addEventListener(ev, () => pausar(true), {passive: true}));
+['pointerleave', 'focusout'].forEach((ev) => $('#carrusel').addEventListener(ev, () => pausar(false)));
+$('#carrusel').addEventListener('touchend', () => setTimeout(() => pausar(false), 4000), {passive: true});
+$('#puntos').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) ir(Number(b.dataset.p)); });
+$('#ant').addEventListener('click', () => ir(carr.pagina - 1));
+$('#sig').addEventListener('click', () => ir(carr.pagina + 1));
+$('#carrusel').addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') ir(carr.pagina + 1); if (e.key === 'ArrowLeft') ir(carr.pagina - 1); });
+let tRes; addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(paginar, 150); });
 
-// detalle completo de la oferta, en nuestra web
+// ---------- detalle completo de la oferta, en nuestra web ----------
 let ultimoFoco = null;
 function abrir(o) {
   ultimoFoco = document.activeElement;
@@ -102,8 +197,8 @@ function abrir(o) {
   $('#detalle-hoja').innerHTML = `
     <button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="d-galeria">
-      <div class="d-principal"><img id="d-foto" src="${esc(o.foto)}" alt="${esc(o.nombre)}" referrerpolicy="no-referrer"></div>
-      ${o.fotos.length > 1 ? `<div class="d-miniaturas">${o.fotos.map((f, i) => `<button type="button" data-foto="${esc(f)}" class="${i ? '' : 'activa'}" data-quitar aria-label="Foto ${i + 1}"><img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
+      <div class="d-principal">${img(o.foto, `id="d-foto" alt="${esc(o.nombre)}"`)}</div>
+      ${o.fotos.length > 1 ? `<div class="d-miniaturas">${o.fotos.map((f, i) => `<button type="button" data-foto="${esc(f)}" class="${i ? '' : 'activa'}" data-quitar aria-label="Foto ${i + 1}">${img(f, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
     </div>
     <div class="d-info">
       <span class="menos" style="align-self:flex-start">-${o.pct}% contra su precio habitual</span>
@@ -111,19 +206,23 @@ function abrir(o) {
       <div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>
       ${o.frase ? `<p class="d-frase">${esc(o.frase)}</p>` : ''}
       ${cond.length ? `<div class="d-condiciones">${cond.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
+      ${bloqueHist(o, 'd-hist')}
       ${o.datos.length ? `<p class="d-titulo-lista">Lo que tenés que saber</p><div class="d-lista">${o.datos.map((d) => { const k = d.indexOf(':'); return k > 0 ? fila(d.slice(0, k), d.slice(k + 1).trim()) : `<div><b style="text-align:left">${esc(d)}</b></div>`; }).join('')}</div>` : ''}
       ${o.ficha.length ? `<p class="d-titulo-lista">Ficha técnica</p><div class="d-lista">${o.ficha.map(([k, v]) => fila(k, v)).join('')}</div>` : ''}
       ${o.incluye || o.ideal ? `<div class="d-lista">${fila('Incluye', o.incluye)}${fila('Ideal para', o.ideal)}</div>` : ''}
       <div class="d-acciones">
         <a class="boton comprar" href="${esc(o.link)}" target="_blank" rel="sponsored noopener">Ver en Mercado Libre</a>
-        <a class="boton tg" href="https://t.me/vueltoapp_ar" target="_blank" rel="noopener"><svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.94 4.66 18.9 19.01c-.23 1.01-.83 1.26-1.68.79l-4.63-3.41-2.23 2.15c-.25.25-.45.45-.93.45l.33-4.71 8.57-7.74c.37-.33-.08-.52-.58-.19L7.17 13.03l-4.56-1.43c-.99-.31-1.01-.99.21-1.47l17.82-6.87c.82-.3 1.55.2 1.3 1.4z"/></svg><span>Recibir ofertas así en Telegram</span></a>
+        <a class="boton tg" href="https://t.me/vueltoapp_ar" target="_blank" rel="noopener"><svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tg"/></svg><span>Recibir ofertas así en Telegram</span></a>
       </div>
       <p class="d-nota">Link de afiliado. El precio y el stock los define el vendedor y pueden cambiar.</p>
     </div>`;
+  const hist = $('.d-hist', $('#detalle-hoja'));
+  if (hist) { hist.classList.remove('dibujado'); requestAnimationFrame(() => requestAnimationFrame(() => hist.classList.add('dibujado'))); }
   $('#detalle').hidden = false;
   document.body.style.overflow = 'hidden';
   $('#detalle-hoja').scrollTop = 0;
   $('#detalle-hoja').focus();
+  pausar(true);
   if (location.hash !== '#' + o.id) history.pushState(null, '', '#' + o.id);
 }
 function cerrar(volver = true) {
@@ -131,58 +230,236 @@ function cerrar(volver = true) {
   $('#detalle').hidden = true; document.body.style.overflow = '';
   if (volver && location.hash) history.pushState(null, '', location.pathname);
   if (ultimoFoco) ultimoFoco.focus({preventScroll: true});
+  pausar(false);
 }
-$('#grilla').addEventListener('click', (e) => { const t = e.target.closest('.tarjeta'); if (!t) return; const o = ofertas.find((x) => x.id === t.dataset.id); if (o) abrir(o); });
+$('#grilla').addEventListener('click', (e) => {
+  if (e.target.closest('[data-limpiar]')) { $('#q').value = ''; elegirRubro(''); return; }
+  const t = e.target.closest('.tarjeta'); if (!t) return;
+  const o = ofertas.find((x) => x.id === t.dataset.id); if (o) abrir(o);
+});
 $('#detalle').addEventListener('click', (e) => {
   if (e.target.closest('[data-cerrar]')) return cerrar();
   const m = e.target.closest('[data-foto]');
-  if (m) { $('#d-foto').src = m.dataset.foto; document.querySelectorAll('.d-miniaturas button').forEach((b) => b.classList.toggle('activa', b === m)); }
+  if (m) { const f = $('#d-foto'); f.dataset.k = 0; f.src = m.dataset.foto; $$('.d-miniaturas button').forEach((b) => b.classList.toggle('activa', b === m)); }
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
 const desdeHash = () => { const id = decodeURIComponent(location.hash.slice(1)); const o = id && ofertas.find((x) => x.id === id); o ? abrir(o) : cerrar(false); };
 addEventListener('popstate', desdeHash);
 
-// el celular: el canal de Telegram recibiendo las ofertas, en vivo
-function chat() {
-  const caja = $('#chat'), base = ofertas.slice(0, 8);
-  if (!base.length) return;
-  const hora = () => new Date().toLocaleTimeString('es-AR', {hour: '2-digit', minute: '2-digit'});
-  let i = 0;
-  const llega = () => {
-    const o = base[i++ % base.length];
-    const m = document.createElement('div');
-    m.className = 'mensaje'; m.setAttribute('data-quitar', '');
-    m.innerHTML = `<div class="foto"><img src="${esc(o.foto)}" alt="" referrerpolicy="no-referrer"></div>
-      <div class="txt"><b>${esc(nombreCorto(o))}</b><span class="p">${pesos(o.ahora)}<em>-${o.pct}%</em></span>
-      ${o.cuotas ? `<span>${o.cuotas} cuotas sin interés</span>` : ''}<span class="l">Ver la oferta</span><div class="hora">${hora()}</div></div>`;
-    caja.appendChild(m);
-    while (caja.children.length > 4) caja.firstElementChild.remove();
-  };
-  llega(); llega();
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(llega, 3200);
+// ---------- la app imaginada, funcionando dentro del celular ----------
+const visible = new Map();
+const io = new IntersectionObserver((es) => es.forEach((e) => { visible.set(e.target, e.isIntersecting); if (e.isIntersecting && e.target._despertar) e.target._despertar(); }), {threshold: .15});
+const esperarVisible = (el) => visible.get(el) && !document.hidden ? Promise.resolve() : new Promise((r) => { el._despertar = () => { el._despertar = null; r(); }; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) $$('[data-observa]').forEach((el) => visible.get(el) && el._despertar && el._despertar()); });
+function tocar(el) { if (!el) return; const t = document.createElement('span'); t.className = 'toque'; el.style.position ||= 'relative'; el.appendChild(t); setTimeout(() => t.remove(), 800); }
+
+function armarApp(base) {
+  const app = $('#app');
+  const rubrosApp = ['Todo', ...new Set(base.map((o) => nombreRubro(o.rubro)).filter(Boolean))].slice(0, 4);
+  app.innerHTML = `
+    <div class="a-estado"><span>19:10</span><svg viewBox="0 0 54 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/><path d="M27 2.2a9 9 0 0 1 6.4 2.6l1-1A10.4 10.4 0 0 0 27 .8a10.4 10.4 0 0 0-7.4 3l1 1A9 9 0 0 1 27 2.2zm0 3.4a5.6 5.6 0 0 1 4 1.6l1-1a7 7 0 0 0-10 0l1 1a5.6 5.6 0 0 1 4-1.6zm0 3.3-1.6 1.6L27 12l1.6-1.5z"/><rect x="38" y=".5" width="14" height="10" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="39.5" y="2" width="10" height="7" rx="1.6"/></svg></div>
+    <div class="a-vista a-inicio">
+      <div class="a-cab"><div><small>Hola, buen día</small><b>Ofertas de hoy</b></div><img src="marca.png" alt=""></div>
+      <div class="a-busca">${ICO.lupa}<span class="a-q"></span></div>
+      <div class="a-chips">${rubrosApp.map((r, i) => `<span class="${i ? '' : 'on'}">${esc(r)}</span>`).join('')}</div>
+      <div class="a-orden"><span>Ordenado por <b>descuento real</b></span><span>${base.length} ofertas</span></div>
+      <div class="a-lista"><div class="a-pista">${base.map((o, i) => `
+        <div class="a-item" data-i="${i}"><span class="r">${i + 1}</span><span class="ph">${img(o.foto)}</span>
+          <div><div class="nm">${esc(corto(o))}</div><div class="pr"><b>${pesos(o.ahora)}</b><span class="pill">-${o.pct}%</span></div>
+          <div class="cu">${esc([o.cuotas ? o.cuotas + ' cuotas sin interés' : '', o.envio ? 'Envío ' + o.envio : ''].filter(Boolean).join(' · ') || 'Compra Protegida')}</div></div></div>`).join('')}</div></div>
+    </div>
+    <div class="a-nav">
+      <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg>Inicio</span>
+      <span>${ICO.lupa}Buscar</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Alertas</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Guardados</span>
+    </div>
+    <div class="a-vista a-ficha"></div>
+    <div class="a-toast">${ICO.escudo}<div><b>Te llevamos a Mercado Libre</b><span>Pagás ahí, con Compra Protegida</span></div></div>`;
+}
+function fichaApp(o) {
+  const filas = [
+    o.cuotas ? ['Cuotas', `${o.cuotas} sin interés de ${pesos(o.ahora / o.cuotas)}`] : null,
+    o.envio ? ['Envío', o.envio] : null,
+    ...o.datos.slice(0, 3).map((d) => { const k = d.indexOf(':'); return k > 0 ? [d.slice(0, k), d.slice(k + 1).trim()] : null; }),
+  ].filter(Boolean);
+  const fotos = o.fotos.slice(0, 5);
+  return `
+    <button class="f-boton f-atras" type="button" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button class="f-boton f-guardar" type="button" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+    <div class="f-fotos">${fotos.map((f, i) => img(f, `class="${i ? '' : 'on'}"`)).join('')}${fotos.length > 1 ? `<div class="f-puntos">${fotos.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>
+    <div class="f-cuerpo">
+      <h4>${esc(o.nombre)}</h4>
+      <div class="f-precio"><b>${pesos(o.ahora)}</b>${o.antes && o.antes > o.ahora ? `<s>${pesos(o.antes)}</s>` : ''}</div>
+      <span class="f-real">${ICO.baja.replace('<svg', '<svg width="12" height="12"')}-${o.pct}% contra su precio habitual</span>
+      ${bloqueHist(o, 'f-hist').replace(' dibujado', '')}
+      <div class="f-filas">${filas.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    </div>
+    <div class="f-comprar"><div class="bt"><i></i><span>Comprar en Mercado Libre</span></div><small>Link de afiliado · Compra Protegida</small></div>`;
+}
+async function demoApp(base) {
+  const app = $('#app'), escena = $('.escena'), aviso = $('#aviso');
+  escena.dataset.observa = ''; io.observe(escena);
+  armarApp(base);
+  const pista = $('.a-pista', app), items = $$('.a-item', app), busca = $('.a-busca', app), q = $('.a-q', app);
+  const ficha = $('.a-ficha', app), toast = $('.a-toast', app), chips = $$('.a-chips span', app);
+  if (QUIETO) return;
+  for (let vuelta = 0; ; vuelta++) {
+    const k = vuelta % base.length, o = base[k];
+    await esperarVisible(escena);
+    // el aviso de baja de precio, como llega al celular
+    $('#aviso-txt').textContent = `Bajó ${o.pct}% ${corto(o)}. Ahora ${pesos(o.ahora)}.`;
+    aviso.classList.add('ver');
+    await dormir(900);
+    pista.style.transform = `translateY(-${Math.min(items.length - 1, 2) * 50}px)`;
+    await dormir(1700);
+    pista.style.transform = '';
+    await dormir(900);
+    // busca el producto
+    tocar(busca); busca.classList.add('foco');
+    await dormir(400);
+    const termino = norm(corto(o).split(/\s+/).find((w) => w.length >= 4) || corto(o)).slice(0, 10);
+    for (const c of termino) { q.textContent += c; await dormir(85); }
+    await dormir(300);
+    items.forEach((it, i) => it.classList.toggle('fuera', i !== k && !norm(corto(base[i])).includes(termino)));
+    const rubroO = nombreRubro(o.rubro);
+    chips.forEach((c) => c.classList.toggle('on', c.textContent === rubroO));
+    await dormir(1100);
+    // abre la ficha
+    tocar(items[k]); items[k].classList.add('apretado');
+    await dormir(260);
+    items[k].classList.remove('apretado');
+    ficha.innerHTML = fichaApp(o);
+    const cuerpo = $('.f-cuerpo', ficha), fotos = $$('.f-fotos img', ficha), puntos = $$('.f-puntos i', ficha), hist = $('.f-hist', ficha);
+    app.classList.add('ficha-on'); escena.classList.add('en-ficha');
+    aviso.classList.remove('ver');
+    await dormir(700);
+    if (hist) hist.classList.add('dibujado');
+    let f = 0;
+    const giro = setInterval(() => { if (fotos.length < 2) return; fotos[f].classList.remove('on'); puntos[f] && puntos[f].classList.remove('on'); f = (f + 1) % fotos.length; fotos[f].classList.add('on'); puntos[f] && puntos[f].classList.add('on'); }, 1500);
+    await dormir(2300);
+    cuerpo.style.transform = 'translateY(-150px)';
+    await dormir(2200);
+    cuerpo.style.transform = '';
+    await dormir(900);
+    // compra en Mercado Libre
+    const bt = $('.bt', ficha);
+    tocar(bt); bt.classList.add('apretado');
+    await dormir(220);
+    bt.classList.remove('apretado'); bt.classList.add('cargando'); $('span', bt).textContent = 'Abriendo Mercado Libre';
+    await dormir(700);
+    toast.classList.add('ver');
+    await dormir(2200);
+    toast.classList.remove('ver');
+    await dormir(400);
+    clearInterval(giro);
+    // vuelve al inicio para la próxima
+    app.classList.remove('ficha-on'); escena.classList.remove('en-ficha'); busca.classList.remove('foco'); q.textContent = '';
+    items.forEach((it) => it.classList.remove('fuera'));
+    chips.forEach((c, i) => c.classList.toggle('on', i === 0));
+    await dormir(1300);
+  }
 }
 
+// ---------- cómo funciona: el flujo, ilustrado con ofertas reales ----------
+function escenasVitrina(base) {
+  const top = [...base].sort((a, b) => b.pct - a.pct), o = top[0], maxPct = top[0].pct || 1;
+  const termino = norm(corto(o).split(/\s+/).find((w) => w.length >= 4) || corto(o)).slice(0, 12);
+  const rubrosV = ['Todo', ...new Set(base.map((x) => nombreRubro(x.rubro)).filter(Boolean))].slice(0, 5);
+  const filas = (o.datos.length ? o.datos : o.ficha.map((f) => f.join(': '))).slice(0, 3).map((d) => { const k = d.indexOf(':'); return k > 0 ? `<div><span>${esc(d.slice(0, k))}</span><b>${esc(d.slice(k + 1).trim())}</b></div>` : ''; }).join('');
+  return [
+    `<div class="esc" data-termino="${esc(termino)}">
+      <div class="v-titulo"><span>Buscar</span><span>${base.length} ofertas vigentes</span></div>
+      <div class="v-busca">${ICO.lupa}<span class="v-escribe"></span><span class="c"></span></div>
+      <div class="v-sug">${top.slice(0, 3).map((x, i) => `<div class="v-fila ${i ? '' : 'marcada'}" style="transition-delay:${.5 + i * .12}s"><span class="ph">${img(x.foto)}</span><div><b>${esc(corto(x))}</b><small>${esc(nombreRubro(x.rubro))}</small></div><div class="p">${pesos(x.ahora)}<span class="pill">-${x.pct}%</span></div></div>`).join('')}</div>
+      <div class="v-chips">${rubrosV.map((r, i) => `<span class="${i ? '' : 'on'}">${esc(r)}</span>`).join('')}</div>
+    </div>`,
+    `<div class="esc">
+      <div class="v-chips" style="margin-top:0">${rubrosV.map((r, i) => `<span class="${i ? '' : 'on'}">${esc(r)}</span>`).join('')}</div>
+      <div class="v-barra-orden"><span>${top.length} resultados</span><b>Mayor descuento real <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></b></div>
+      ${top.slice(0, 4).map((x, i) => `<div class="v-rank" style="transition-delay:${.15 + i * .1}s"><span class="r">${i + 1}</span><span class="ph">${img(x.foto)}</span><div style="min-width:0"><b>${esc(corto(x))}</b><small>${pesos(x.ahora)}${x.antes ? ` · antes ${pesos(x.antes)}` : ''}</small></div><div><div class="v-medidor"><i data-w="${Math.round(x.pct / maxPct * 100)}"></i></div><small>-${x.pct}% real</small></div></div>`).join('')}
+      <p class="v-nota">${ICO.baja}<span>Comparamos el precio de hoy con nuestro historial de precios de ese producto. El precio tachado de la tienda no cuenta.</span></p>
+    </div>`,
+    `<div class="esc"><div class="v-ficha">
+      <span class="ph">${img(o.foto)}</span>
+      <div style="min-width:0">
+        <h5>${esc(o.nombre)}</h5>
+        <div class="f-precio"><b>${pesos(o.ahora)}</b>${o.antes && o.antes > o.ahora ? `<s>${pesos(o.antes)}</s>` : ''}</div>
+        <span class="f-real">-${o.pct}% contra su precio habitual</span>
+        ${bloqueHist(o, 'f-hist').replace(' dibujado', '')}
+        <div class="f-filas">${o.cuotas ? `<div><span>Cuotas</span><b>${o.cuotas} sin interés de ${pesos(o.ahora / o.cuotas)}</b></div>` : ''}${filas}</div>
+      </div></div></div>`,
+    `<div class="esc"><div class="v-entrega">
+      <div>
+        <div class="v-fila marcada" style="opacity:1;transform:none;padding:12px"><span class="ph">${img(o.foto)}</span><div style="min-width:0"><b>${esc(corto(o))}</b><small>${o.cuotas ? `${o.cuotas} cuotas sin interés` : 'Compra Protegida'}</small></div><div class="p">${pesos(o.ahora)}</div></div>
+        <div class="v-boton" style="margin-top:14px">Ver en Mercado Libre ${ICO.flecha.replace('<svg', '<svg width="16" height="16"')}</div>
+        <p class="v-nota">${ICO.escudo}<span>Link de afiliado. Comprás directo en Mercado Libre, sin costo extra.</span></p>
+      </div>
+      <div class="v-linea"><span class="prog"></span>
+        <div class="v-hito" style="--d:.5s"><b>Pagás en Mercado Libre</b><span>Con Compra Protegida y las cuotas del vendedor</span></div>
+        <div class="v-hito" style="--d:1.3s"><b>Preparan tu envío</b><span>Seguís el paquete desde tu cuenta de Mercado Libre</span></div>
+        <div class="v-hito" style="--d:2.4s"><b>Llega a tu casa</b><span>${o.envio ? 'Envío ' + esc(o.envio) : 'Envío a todo el país'}</span></div>
+      </div>
+    </div></div>`,
+  ];
+}
+function pasos(base) {
+  const caja = $('#vitrina'), lis = $$('#pasos li'), seccion = $('.flujo');
+  caja.innerHTML = escenasVitrina(base).join('');
+  const escs = $$('.esc', caja), T = 6500;
+  let actual = -1, timer = null, tipeo = null;
+  seccion.dataset.observa = ''; io.observe(seccion);
+  const mostrar = (i) => {
+    actual = i;
+    lis.forEach((li, j) => { li.classList.toggle('activo', j === i); if (j === i) { const b = $('.barra-paso', li); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } });
+    escs.forEach((e, j) => e.classList.toggle('on', j === i));
+    $$('.v-medidor i', caja).forEach((m) => { m.style.width = i === 1 ? m.dataset.w + '%' : '0'; });
+    $$('.f-hist', caja).forEach((h) => h.classList.toggle('dibujado', i === 2));
+    clearInterval(tipeo);
+    const esc0 = escs[0], destino = $('.v-escribe', esc0);
+    if (i === 0) { const t = esc0.dataset.termino; let n = 0; destino.textContent = ''; tipeo = setInterval(() => { destino.textContent = t.slice(0, ++n); if (n >= t.length) clearInterval(tipeo); }, QUIETO ? 0 : 90); }
+    clearTimeout(timer);
+    if (!QUIETO) timer = setTimeout(async () => { await esperarVisible(seccion); mostrar((actual + 1) % escs.length); }, T);
+  };
+  $('#pasos').style.setProperty('--t', T + 'ms');
+  if (QUIETO) $('#pasos').classList.add('quieto');
+  $('#pasos').addEventListener('click', (e) => { const b = e.target.closest('[data-paso]'); if (b) mostrar(Number(b.dataset.paso)); });
+  window.irPaso = mostrar;
+  esperarVisible(seccion).then(() => mostrar(0));
+}
+
+// ---------- armado ----------
+function elegirRubro(r) {
+  rubro = r;
+  $$('#chips .chip').forEach((c) => c.classList.toggle('activo', c.dataset.r === r));
+  pintar();
+}
 function armar() {
   const rubros = [...new Set(ofertas.map((o) => o.rubro).filter(Boolean))];
-  const sel = $('#orden');
-  rubros.forEach((r) => { const b = document.createElement('button'); b.className = 'chip'; b.dataset.r = r; b.textContent = RUBROS[r] || (r[0].toUpperCase() + r.slice(1)); sel.before(b); });
-  $('#filtros').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return;
-    rubro = b.dataset.r; document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('activo', c === b)); pintar(); });
-  const reales = [...new Set(ofertas.slice(0, 6).map((o) => palabra(nombreCorto(o))))];
+  $('#chips').insertAdjacentHTML('beforeend', rubros.map((r) => `<button class="chip" data-r="${esc(r)}">${esc(nombreRubro(r))}</button>`).join(''));
+  $('#chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) elegirRubro(b.dataset.r); });
+  const reales = [...new Set(ofertas.slice(0, 6).map((o) => palabra(corto(o))))];
   tipear(reales.length ? reales : ['esa tablet', 'ese perfume', 'esa freidora']);
-  // sugerencias bajo el buscador: los rubros del día
-  $('#sugerencias').innerHTML = rubros.slice(0, 4).map((r) => `<button type="button" data-r="${esc(r)}">${esc(RUBROS[r] || r)}</button>`).join('');
-  $('#sugerencias').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
-    const chip = document.querySelector(`.chip[data-r="${CSS.escape(b.dataset.r)}"]`); if (chip) chip.click(); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
-  pintar(); chat(); desdeHash();
+  $('#sugerencias').innerHTML = rubros.slice(0, 4).map((r) => `<button type="button" data-r="${esc(r)}">${esc(nombreRubro(r))}</button>`).join('');
+  $('#sugerencias').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; elegirRubro(b.dataset.r); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
+  pintar();
+  const base = [...ofertas].sort((a, b) => b.pct - a.pct).slice(0, 5);
+  if (base.length) { demoApp(base); pasos(base); }
+  desdeHash();
 }
-
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('footer [data-r]');
+  if (a) { elegirRubro(a.dataset.r); return; }
+  const p = e.target.closest('footer [data-paso]');
+  if (p && window.irPaso) setTimeout(() => window.irPaso(Number(p.dataset.paso)), 400);
+});
+if (innerWidth < 520) $('#q').placeholder = 'Buscá: tablet, perfume, PS5';
 $('#q').addEventListener('input', pintar);
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
 fetch('ofertas.json?v=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []).then((j) => { ofertas = (Array.isArray(j) ? j : []).slice(0, 200).map(limpiar).filter(Boolean); armar(); });
 
-// frame-busting: la página no se deja meter dentro de otra
+// la página no se deja meter dentro de otra
 if (top !== self) { try { top.location = self.location; } catch (e) { document.body.innerHTML = ''; } }
 
 // reconexión con Mercado Libre (solo si alguna vez hace falta): muestra el código de autorización para pegarlo en GitHub
