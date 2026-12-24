@@ -10,7 +10,10 @@ const urlSegura = (u, hosts) => { try { const x = new URL(u); return x.protocol 
 const num = (n, max) => (typeof n === 'number' && isFinite(n) && n >= 0 && n <= max ? n : null);
 const texto = (t, n) => (typeof t === 'string' ? t.slice(0, n) : '');
 // Mercado Libre bloquea el .jpg grande fuera de su sitio; el .webp de la misma foto sí se puede mostrar
-const webp = (u) => u && u.replace(/-[A-Z]\.(jpe?g|png|webp)$/i, '-F.webp');
+// y no todas las variantes existen para cada foto: se prueban en orden y la imagen se quita solo si fallan todas
+const webp = (u) => u && u.replace(/\/D_(NQ_NP_2X_|NQ_NP_|Q_NP_2X_|Q_NP_)?/, '/D_NQ_NP_2X_').replace(/-[A-Z]{1,2}\.(jpe?g|png|webp)$/i, '-F.webp');
+const VARIANTES = [['D_NQ_NP_2X_', '-F.webp'], ['D_NQ_NP_', '-F.webp'], ['D_NQ_NP_', '-W.webp'], ['D_NQ_NP_', '-O.webp'], ['D_NQ_NP_2X_', '-T.webp'], ['D_NQ_NP_', '-O.jpg']];
+const otra = (u, k) => u.replace(/\/D_NQ_NP_(2X_)?/, '/' + VARIANTES[k][0]).replace(/-[A-Z]{1,2}\.(jpe?g|png|webp)$/i, VARIANTES[k][1]);
 const lista = (a, n, largo) => (Array.isArray(a) ? a.slice(0, n).map((d) => texto(d, largo)).filter(Boolean) : []);
 function limpiar(o) {
   if (!o || typeof o !== 'object') return null;
@@ -31,6 +34,8 @@ const nombreCorto = (o) => o.titulo || o.nombre;
 document.addEventListener('error', (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement)) return;
+  const k = Number(img.dataset.k || 0) + 1;
+  if (img.src.includes('mlstatic.com') && k < VARIANTES.length) { img.dataset.k = k; img.src = otra(img.src, k); return; }
   const caja = img.closest('[data-quitar]');
   if (caja) caja.remove();
 }, true);
