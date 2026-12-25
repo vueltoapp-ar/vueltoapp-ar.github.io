@@ -278,10 +278,12 @@ function galeria(fotos, nombre) {
     ${fs.length > 1 ? `<div class="d-miniaturas" id="d-miniaturas">${fs.map((f, i) => `<button type="button" data-i="${i}" class="${i ? '' : 'activa'}" data-quitar aria-label="Ver foto ${i + 1}">${img(f, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
   </div>`;
 }
+let fotoI = 0;
 function fotoActual() { const c = $('#d-carril'); return c ? Math.round(c.scrollLeft / Math.max(1, c.clientWidth)) : 0; }
 function irFoto(i, suave = true) {
   const c = $('#d-carril'); if (!c || !c.children.length) return;
   const n = c.children.length; i = (i + n) % n;
+  fotoI = i;
   c.scrollTo({left: i * c.clientWidth, behavior: suave && !QUIETO ? 'smooth' : 'auto'});
   marcarFoto(i);
 }
@@ -295,8 +297,9 @@ function marcarFoto(elegida) {
 }
 function armarGaleria() {
   const c = $('#d-carril'); if (!c) return;
-  let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => marcarFoto(), 90); }, {passive: true});
-  c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(fotoActual() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(fotoActual() - 1); } });
+  fotoI = 0;
+  let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { fotoI = fotoActual(); marcarFoto(fotoI); }, 120); }, {passive: true});
+  c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(fotoI + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(fotoI - 1); } });
   marcarFoto();
 }
 function cerrar(volver = true) {
@@ -331,7 +334,7 @@ $('#detalle').addEventListener('click', (e) => {
   const m = e.target.closest('[data-i]');
   if (m) { irFoto([...m.parentNode.children].indexOf(m)); return; }
   const mv = e.target.closest('[data-mover]');
-  if (mv) { irFoto(fotoActual() + Number(mv.dataset.mover)); return; }
+  if (mv) { irFoto(fotoI + Number(mv.dataset.mover)); return; }
   const lm = e.target.closest('[data-leer]');
   if (lm) { const d = lm.previousElementSibling; d.classList.toggle('abierta'); lm.textContent = d.classList.contains('abierta') ? 'Leer menos' : 'Leer la descripción completa'; }
 });
@@ -739,7 +742,7 @@ async function abrirML(x) {
     if (!det || det.error) throw new Error('sin datos');
     detallesML.set(x.id, det);
     if (location.hash !== '#p-' + x.id || $('#detalle').hidden) return;
-    const i = fotoActual();
+    const i = fotoI;
     $('#detalle-hoja').innerHTML = hojaML(x.nombre ? x : det, det, '');
     armarGaleria(); if (i) irFoto(i, false);
   } catch (e) {
