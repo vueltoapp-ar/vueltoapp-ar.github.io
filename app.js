@@ -548,7 +548,7 @@ function vacioBusqueda() {
 }
 
 // ---------- buscador en vivo: productos reales del catálogo de Mercado Libre (servicio en Cloudflare) ----------
-const API = 'https://vuelto.vueltoapp.workers.dev';
+const API = 'https://vuelto.vueltoapp-ar.workers.dev';
 const cacheML = new Map();
 let pedidoML = null, marcaML = '', tBusca;
 function tarjetaML(x) {
