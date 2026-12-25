@@ -148,7 +148,7 @@ function filtradas() {
 function tarjeta(o) {
   const linea = [o.cuotas ? `${o.cuotas} cuotas sin interés` : '', o.envio ? `Envío ${o.envio}` : ''].filter(Boolean).join(' · ');
   return `<button class="tarjeta" type="button" data-id="${esc(o.id)}" data-quitar>
-    <div class="img">${img(o.foto, 'loading="lazy"')}<span class="menos">-${o.pct}%</span></div>
+    <div class="img">${img(o.foto, 'loading="lazy"')}<span class="menos">-${o.pct}%</span><span class="tienda">Mercado Libre</span></div>
     <div class="cuerpo">
       <h4>${esc(corto(o))}</h4>
       <div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>
@@ -161,7 +161,10 @@ function pintar() {
   estadoLimpiar();
   $('#carrusel').hidden = false;
   const l = filtradas();
+  const q = $('#q').value.trim().slice(0, 60);
+  const esperando = !l.length && q.length >= 3 && !cacheML.has(q);
   $('#grilla').innerHTML = l.length ? l.map(tarjeta).join('')
+    : esperando ? cargando(`Buscando «${q}» en Mercado Libre`, 'Traemos productos reales con fotos y ficha técnica.')
     : ofertas.length ? vacioBusqueda()
     : '<div class="vacio"><b>Las ofertas de hoy están por salir.</b>Sumate al canal de Telegram y te llegan apenas las publicamos.</div>';
   $('#grilla').classList.toggle('sola', !l.length);
@@ -228,12 +231,9 @@ function abrir(o) {
   ].filter(Boolean);
   $('#detalle-hoja').innerHTML = `
     <button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div class="d-galeria">
-      <div class="d-principal">${img(o.foto, `id="d-foto" alt="${esc(o.nombre)}"`)}</div>
-      ${o.fotos.length > 1 ? `<div class="d-miniaturas">${o.fotos.map((f, i) => `<button type="button" data-foto="${esc(f)}" class="${i ? '' : 'activa'}" data-quitar aria-label="Foto ${i + 1}">${img(f, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
-    </div>
+    ${galeria(o.fotos.length ? o.fotos : [o.foto], o.nombre)}
     <div class="d-info">
-      <span class="menos" style="align-self:flex-start">-${o.pct}% de descuento</span>
+      <div class="d-sello"><span class="menos">-${o.pct}% de descuento</span><span class="tienda">Mercado Libre</span></div>
       <h2 id="d-titulo">${esc(o.nombre)}</h2>
       <div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>
       ${o.frase ? `<p class="d-frase">${esc(o.frase)}</p>` : ''}
@@ -251,12 +251,52 @@ function abrir(o) {
     </div>`;
   const hist = $('.an', $('#detalle-hoja'));
   if (hist) { hist.classList.remove('dibujado'); requestAnimationFrame(() => requestAnimationFrame(() => hist.classList.add('dibujado'))); }
+  mostrarDetalle('#' + o.id);
+}
+function mostrarDetalle(hash) {
   $('#detalle').hidden = false;
   document.body.style.overflow = 'hidden';
   $('#detalle-hoja').scrollTop = 0;
   $('#detalle-hoja').focus();
+  armarGaleria();
   pausar(true);
-  if (location.hash !== '#' + o.id) history.pushState(null, '', '#' + o.id);
+  if (location.hash !== hash) history.pushState(null, '', hash);
+}
+
+// galería de fotos: se desliza con el dedo, con flechas o tocando las miniaturas
+function galeria(fotos, nombre) {
+  const fs = fotos.filter(Boolean).slice(0, 12);
+  return `<div class="d-galeria">
+    <div class="d-visor">
+      <div class="d-carril" id="d-carril" tabindex="0" aria-roledescription="carrusel" aria-label="Fotos del producto">
+        ${fs.map((f, i) => `<div class="d-foto" data-quitar>${img(f, `alt="${esc(nombre)}${fs.length > 1 ? ` · foto ${i + 1}` : ''}" ${i ? 'loading="lazy"' : ''}`)}</div>`).join('')}
+      </div>
+      ${fs.length > 1 ? `<button class="d-flecha ant" type="button" data-mover="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button class="d-flecha sig" type="button" data-mover="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+      <div class="d-puntos" id="d-puntos" aria-hidden="true"></div>` : ''}
+    </div>
+    ${fs.length > 1 ? `<div class="d-miniaturas" id="d-miniaturas">${fs.map((f, i) => `<button type="button" data-i="${i}" class="${i ? '' : 'activa'}" data-quitar aria-label="Ver foto ${i + 1}">${img(f, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
+  </div>`;
+}
+function fotoActual() { const c = $('#d-carril'); return c ? Math.round(c.scrollLeft / Math.max(1, c.clientWidth)) : 0; }
+function irFoto(i, suave = true) {
+  const c = $('#d-carril'); if (!c) return;
+  const n = c.children.length; i = (i + n) % n;
+  c.scrollTo({left: i * c.clientWidth, behavior: suave && !QUIETO ? 'smooth' : 'auto'});
+}
+function marcarFoto() {
+  const c = $('#d-carril'); if (!c) return;
+  const i = fotoActual(), n = c.children.length;
+  $$('#d-miniaturas button').forEach((b, k) => b.classList.toggle('activa', k === i));
+  const p = $('#d-puntos');
+  if (p) p.innerHTML = n > 1 ? Array.from({length: n}, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('') : '';
+  const m = $$('#d-miniaturas button')[i]; if (m) m.scrollIntoView({block: 'nearest', inline: 'nearest'});
+}
+function armarGaleria() {
+  const c = $('#d-carril'); if (!c) return;
+  let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(marcarFoto, 60); }, {passive: true});
+  c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(fotoActual() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(fotoActual() - 1); } });
+  marcarFoto();
 }
 function cerrar(volver = true) {
   if ($('#detalle').hidden) return;
@@ -287,11 +327,19 @@ $('#grilla').addEventListener('click', (e) => {
 $('#detalle').addEventListener('click', (e) => {
   if (Date.now() - ultimoToque < 700) return; // el clic fantasma del mismo toque que abrió el detalle
   if (e.target.closest('[data-cerrar]')) return cerrar();
-  const m = e.target.closest('[data-foto]');
-  if (m) { const f = $('#d-foto'); f.dataset.k = 0; f.src = m.dataset.foto; $$('.d-miniaturas button').forEach((b) => b.classList.toggle('activa', b === m)); }
+  const m = e.target.closest('[data-i]');
+  if (m) { irFoto([...m.parentNode.children].indexOf(m)); return; }
+  const mv = e.target.closest('[data-mover]');
+  if (mv) { irFoto(fotoActual() + Number(mv.dataset.mover)); return; }
+  const lm = e.target.closest('[data-leer]');
+  if (lm) { const d = lm.previousElementSibling; d.classList.toggle('abierta'); lm.textContent = d.classList.contains('abierta') ? 'Leer menos' : 'Leer la descripción completa'; }
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
-const desdeHash = () => { const id = decodeURIComponent(location.hash.slice(1)); const o = id && ofertas.find((x) => x.id === id); o ? abrir(o) : cerrar(false); };
+const desdeHash = () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (/^p-MLA\d{4,14}$/.test(id)) return abrirML({id: id.slice(2)});
+  const o = id && ofertas.find((x) => x.id === id); o ? abrir(o) : cerrar(false);
+};
 addEventListener('popstate', desdeHash);
 
 // ---------- la app imaginada, funcionando dentro del celular ----------
@@ -549,39 +597,58 @@ function vacioBusqueda() {
 
 // ---------- buscador en vivo: productos reales del catálogo de Mercado Libre (servicio en Cloudflare) ----------
 const API = 'https://vuelto.vueltoapp-ar.workers.dev';
-const cacheML = new Map();
-let pedidoML = null, marcaML = '', tBusca;
+const cacheML = new Map(), detallesML = new Map();
+let pedidoML = null, tBusca, filtrosML = {}, actualML = null;
+const cargando = (titulo, sub = '') => `<div class="cargando" role="status"><span class="rueda" aria-hidden="true"></span><b>${esc(titulo)}…</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
+const esqueleto = (n) => Array.from({length: n}, () => '<div class="ml-tarjeta esqueleto" aria-hidden="true"><div class="img"></div><div class="cuerpo"><i></i><i></i><i class="corta"></i></div></div>').join('');
 function tarjetaML(x) {
   const f = webp(urlSegura(x.fotos && x.fotos[0], HOST_FOTO));
-  const link = urlSegura(x.oferta && x.oferta.link || x.link, HOSTS_LINK);
-  if (!f || !link) return '';
+  if (!f || !/^MLA\d{4,14}$/.test(x.id || '')) return '';
   const datos = (Array.isArray(x.datos) ? x.datos : []).slice(0, 2).map((d) => `<li>${esc(texto(d, 40))}</li>`).join('');
   const o = x.oferta && num(x.oferta.ahora, 1e9) !== null ? x.oferta : null;
-  return `<a class="ml-tarjeta" href="${esc(link)}" target="_blank" rel="sponsored noopener" data-quitar>
-    <div class="img">${img(f, 'loading="lazy"')}${o ? `<span class="menos">-${num(o.pct, 99) || 0}%</span>` : ''}</div>
+  return `<button class="ml-tarjeta" type="button" data-ml="${esc(x.id)}" data-quitar>
+    <div class="img">${img(f, 'loading="lazy"')}${o ? `<span class="menos">-${num(o.pct, 99) || 0}%</span>` : ''}<span class="tienda">${esc(texto(x.tienda, 20) || 'Mercado Libre')}</span></div>
     <div class="cuerpo">
       ${x.marca ? `<small>${esc(texto(x.marca, 30))}</small>` : ''}
       <h4>${esc(texto(x.nombre, 120))}</h4>
       ${datos ? `<ul>${datos}</ul>` : ''}
-      ${o ? `<div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div><span class="ver">Oferta elegida por Vuelto ${ICO.flecha}</span>`
-          : `<span class="ver">Ver precio en Mercado Libre ${ICO.flecha}</span>`}
-    </div></a>`;
+      ${o ? `<div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>` : ''}
+      <span class="ver">${o ? 'Oferta elegida por Vuelto' : 'Ver detalle'} ${ICO.flecha}</span>
+    </div></button>`;
 }
+// filtros: marca + los que dependen de lo buscado (género, tipo, volumen, color…)
+function filasFiltro(d) {
+  const filas = [];
+  const marcas = (Array.isArray(d.marcas) ? d.marcas : []).map((m) => texto(m, 30)).filter(Boolean).slice(0, 12);
+  if (marcas.length > 1) filas.push({id: 'marca', nombre: 'Marca', valores: marcas.map((v) => ({v, n: d.resultados.filter((x) => x.marca === v).length}))});
+  for (const f of (Array.isArray(d.filtros) ? d.filtros : []).slice(0, 3)) {
+    if (!/^[A-Z0-9_]{2,40}$/.test(f.id || '')) continue;
+    filas.push({id: f.id, nombre: texto(f.nombre, 30), valores: (f.valores || []).slice(0, 8).map((x) => ({v: texto(x.v, 30), n: num(x.n, 999) || 0})).filter((x) => x.v)});
+  }
+  const tiendas = Array.isArray(d.tiendas) ? d.tiendas : [];
+  if (tiendas.length > 1) filas.unshift({id: 'tienda', nombre: 'Tienda', valores: tiendas.map((v) => ({v: texto(v, 20), n: d.resultados.filter((x) => x.tienda === v).length}))});
+  return filas;
+}
+const valorDe = (x, id) => id === 'marca' ? x.marca : id === 'tienda' ? x.tienda : (x.f || {})[id];
 function pintarML(q, d) {
   const bloque = $('#ml-bloque');
-  if (!d || !Array.isArray(d.resultados)) { bloque.hidden = true; return; }
-  const lista = d.resultados.filter((x) => !marcaML || (x.marca || '').toLowerCase() === marcaML);
-  $('#ml-titulo').textContent = `«${q}» en Mercado Libre`;
+  if (!d || !Array.isArray(d.resultados) || !d.resultados.length) { bloque.hidden = true; actualML = null; pintar(); return; }
+  actualML = d;
+  $('#ml-titulo').innerHTML = `«<span class="q">${esc(q)}</span>» en Mercado Libre`;
   const todos = urlSegura(d.busqueda, /^listado\.mercadolibre\.com\.ar$/);
   $('#ml-todos').hidden = !todos; if (todos) $('#ml-todos').href = todos;
-  const marcas = (Array.isArray(d.marcas) ? d.marcas : []).slice(0, 10).map((m) => texto(m, 30)).filter(Boolean);
-  $('#ml-marcas').innerHTML = marcas.length > 1 ? [`<button class="chip ${marcaML ? '' : 'activo'}" data-m="">Todas las marcas</button>`,
-    ...marcas.map((m) => `<button class="chip ${marcaML === m.toLowerCase() ? 'activo' : ''}" data-m="${esc(m.toLowerCase())}">${esc(m)}</button>`)].join('') : '';
-  $('#ml-grilla').innerHTML = lista.map(tarjetaML).join('') || '<p class="ml-nada">No encontramos productos con ese filtro.</p>';
+  const filas = filasFiltro(d);
+  $('#ml-filtros').innerHTML = filas.map((f) => `<div class="ml-fila" role="group" aria-label="${esc(f.nombre)}"><span class="ml-etq">${esc(f.nombre)}</span><div class="ml-chips">
+    ${f.valores.map((x) => `<button type="button" class="chip ${filtrosML[f.id] === x.v ? 'activo' : ''}" data-f="${esc(f.id)}" data-v="${esc(x.v)}" aria-pressed="${filtrosML[f.id] === x.v}">${esc(x.v)}${x.n ? `<small>${x.n}</small>` : ''}</button>`).join('')}</div></div>`).join('');
+  const lista = d.resultados.filter((x) => Object.entries(filtrosML).every(([k, v]) => valorDe(x, k) === v));
+  const activos = Object.keys(filtrosML).length;
+  $('#ml-cuenta').innerHTML = `${lista.length} producto${lista.length === 1 ? '' : 's'} del catálogo oficial${activos ? ` · <button type="button" data-sinfiltros>Quitar filtros</button>` : filas.length ? ' · Filtrá para encontrar el tuyo' : ''}`;
+  $('#ml-grilla').innerHTML = lista.map(tarjetaML).join('') || '<p class="ml-nada">No encontramos productos con esos filtros.</p>';
   bloque.hidden = false;
   // si no hay ofertas elegidas para lo buscado, los resultados de Mercado Libre pasan al frente
-  const sinPropias = !!$('#grilla .vacio');
-  $('#carrusel').hidden = sinPropias && d.resultados.length > 0;
+  const sinPropias = !filtradas().length;
+  if (sinPropias) $('#grilla').innerHTML = '';
+  $('#carrusel').hidden = sinPropias; $('#paginas').hidden = sinPropias;
   bloque.classList.toggle('solo', sinPropias);
 }
 async function buscarML(q) {
@@ -590,15 +657,96 @@ async function buscarML(q) {
   if (cacheML.has(q)) return pintarML(q, cacheML.get(q));
   if (pedidoML) pedidoML.abort();
   pedidoML = new AbortController();
-  $('#ml-bloque').hidden = false; $('#ml-titulo').textContent = `Buscando «${q}» en Mercado Libre…`; $('#ml-grilla').innerHTML = '';
+  const propias = filtradas().length > 0;
+  if (propias) {  // con ofertas propias arriba, abajo se ve que sigue buscando
+    $('#ml-bloque').hidden = false; $('#ml-bloque').classList.remove('solo');
+    $('#ml-titulo').innerHTML = `También en Mercado Libre: «<span class="q">${esc(q)}</span>»`;
+    $('#ml-cuenta').innerHTML = '<span class="rueda chica" aria-hidden="true"></span> Buscando en el catálogo…';
+    $('#ml-filtros').innerHTML = ''; $('#ml-grilla').innerHTML = esqueleto(4);
+  }
   try {
     const r = await fetch(`${API}/buscar?q=${encodeURIComponent(q)}`, {signal: pedidoML.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
     const d = r.ok ? await r.json() : null;
-    if (d) cacheML.set(q, d);
+    cacheML.set(q, d);
     if ($('#q').value.trim().slice(0, 60) === q) pintarML(q, d);
-  } catch (e) { if (e.name !== 'AbortError') $('#ml-bloque').hidden = true; }
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    cacheML.set(q, null);
+    if ($('#q').value.trim().slice(0, 60) === q) pintarML(q, null);
+  }
 }
-$('#ml-marcas').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; marcaML = b.dataset.m; const q = $('#q').value.trim().slice(0, 60); if (cacheML.has(q)) pintarML(q, cacheML.get(q)); });
+$('#ml-filtros').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-f]'); if (!b || !actualML) return;
+  const k = b.dataset.f, v = b.dataset.v;
+  if (filtrosML[k] === v) delete filtrosML[k]; else filtrosML[k] = v;
+  pintarML(actualML.q || $('#q').value.trim(), actualML);
+});
+$('#ml-cuenta').addEventListener('click', (e) => { if (e.target.closest('[data-sinfiltros]') && actualML) { filtrosML = {}; pintarML(actualML.q, actualML); } });
+$('#ml-grilla').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ml]'); if (!b || !actualML) return;
+  const x = actualML.resultados.find((r) => r.id === b.dataset.ml); if (x) abrirML(x);
+});
+
+// detalle de un producto del catálogo, dentro de Vuelto: se abre al toque con lo que ya tenemos y se completa
+function hojaML(x, det, estado) {
+  const fotos = (det && det.fotos && det.fotos.length ? det.fotos : x.fotos || []).map((u) => webp(urlSegura(u, HOST_FOTO))).filter(Boolean);
+  const o = (det && det.oferta) || x.oferta;
+  const oferta = o && num(o.ahora, 1e9) !== null ? o : null;
+  const link = urlSegura(oferta && oferta.link || (det && det.link) || x.link, HOSTS_LINK);
+  const fila = (k, v) => v ? `<div><span>${esc(texto(k, 60))}</span><b>${esc(texto(v, 80))}</b></div>` : '';
+  const caract = det ? lista(det.caracteristicas, 8, 220) : [];
+  const ficha = det && Array.isArray(det.ficha) ? det.ficha.slice(0, 18).filter((f) => Array.isArray(f) && f.length === 2) : [];
+  const desc = det ? texto(det.descripcion, 3000) : '';
+  const nombre = texto((det && det.nombre) || x.nombre, 160);
+  const marca = texto((det && det.marca) || x.marca, 40);
+  return `
+    <button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    ${galeria(fotos, nombre)}
+    <div class="d-info">
+      <div class="d-sello">${oferta ? `<span class="menos">-${num(oferta.pct, 99) || 0}% de descuento</span>` : ''}<span class="tienda">Mercado Libre</span>${marca ? `<span class="d-marca">${esc(marca)}</span>` : ''}</div>
+      <h2 id="d-titulo">${esc(nombre)}</h2>
+      ${oferta ? `<div class="precio"><span class="ahora">${pesos(oferta.ahora)}</span>${oferta.antes && oferta.antes > oferta.ahora ? `<span class="antes">${pesos(oferta.antes)}</span>` : ''}</div>`
+        : `<div class="d-precio-ml">${ICO.escudo}<div><b>Precio y envío, actualizados en Mercado Libre</b><span>Mercado Libre no comparte el precio de cada publicación con otras apps. Lo ves en un toque y comprás ahí, con su Compra Protegida.</span></div></div>`}
+      ${estado === 'cargando' ? cargando('Cargando el detalle') : ''}
+      ${caract.length ? `<p class="d-titulo-lista">Lo más importante</p><ul class="d-puntos-lista">${caract.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
+      ${!det && x.datos && x.datos.length ? `<div class="d-lista">${lista(x.datos, 4, 40).map((d) => { const k = d.indexOf(':'); return k > 0 ? fila(d.slice(0, k), d.slice(k + 1).trim()) : ''; }).join('')}</div>` : ''}
+      ${ficha.length ? `<p class="d-titulo-lista">Ficha técnica</p><div class="d-lista">${ficha.map(([k, v]) => fila(k, v)).join('')}</div>` : ''}
+      ${desc ? `<p class="d-titulo-lista">Descripción</p><div class="d-desc">${esc(desc).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>').replace(/^/, '<p>') + '</p>'}</div>${desc.length > 360 ? '<button type="button" class="d-leer" data-leer>Leer la descripción completa</button>' : ''}` : ''}
+      ${estado === 'error' ? '<p class="d-nota">No pudimos traer más datos ahora. Igual podés verlo completo en Mercado Libre.</p>' : ''}
+      <div class="d-acciones">
+        ${link ? `<a class="boton comprar" href="${esc(link)}" target="_blank" rel="sponsored noopener">${oferta ? 'Comprar en Mercado Libre' : 'Ver precio en Mercado Libre'}</a>` : ''}
+        <p class="d-apoyo">Si te sirvió, entrá desde este botón: te sale lo mismo y nos ayudás a seguir buscando ofertas.</p>
+        <a class="boton tg" href="https://t.me/vueltoapp_ar" target="_blank" rel="noopener"><svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tg"/></svg><span>Recibir ofertas en Telegram</span></a>
+      </div>
+      <p class="d-nota">Link de afiliado · Datos del catálogo oficial de Mercado Libre.</p>
+    </div>`;
+}
+async function abrirML(x) {
+  if (!/^MLA\d{4,14}$/.test(x.id || '')) return;
+  ultimoFoco = document.activeElement;
+  const listo = detallesML.get(x.id);
+  if (!x.nombre && !listo) {  // vino por un link directo: primero lo cargamos
+    $('#detalle-hoja').innerHTML = `<button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="d-info d-solo">${cargando('Cargando el producto')}</div>`;
+  } else {
+    $('#detalle-hoja').innerHTML = hojaML(x, listo, listo ? '' : 'cargando');
+  }
+  mostrarDetalle('#p-' + x.id);
+  if (listo) return;
+  try {
+    const r = await fetch(`${API}/producto?id=${encodeURIComponent(x.id)}`, {credentials: 'omit', referrerPolicy: 'no-referrer'});
+    const det = r.ok ? await r.json() : null;
+    if (!det || det.error) throw new Error('sin datos');
+    detallesML.set(x.id, det);
+    if (location.hash !== '#p-' + x.id || $('#detalle').hidden) return;
+    const i = fotoActual();
+    $('#detalle-hoja').innerHTML = hojaML(x.nombre ? x : det, det, '');
+    armarGaleria(); if (i) irFoto(i, false);
+  } catch (e) {
+    if (location.hash !== '#p-' + x.id || $('#detalle').hidden) return;
+    if (x.nombre) { $('#detalle-hoja').innerHTML = hojaML(x, null, 'error'); armarGaleria(); }
+    else cerrar();
+  }
+}
 
 // ---------- entrar a Mercado Libre desde Vuelto (toda compra en las 24 h siguientes nos ayuda) ----------
 let AFI = null;
@@ -647,10 +795,14 @@ function estadoLimpiar() {
   $('#limpiar').hidden = !($('#q').value || rubro || $('#orden').value !== 'pct');
   $('.orden').classList.toggle('cambiado', $('#orden').value !== 'pct');
 }
-$('#borrar').addEventListener('click', () => { $('#q').value = ''; pintar(); $('#ml-bloque').hidden = true; $('#q').focus(); });
+$('#borrar').addEventListener('click', () => { $('#q').value = ''; filtrosML = {}; pintar(); $('#ml-bloque').hidden = true; $('#q').focus(); });
 $('#limpiar').addEventListener('click', () => { $('#q').value = ''; $('#orden').value = 'pct'; $('#ml-bloque').hidden = true; elegirRubro(''); });
 if (innerWidth < 520) $('#q').placeholder = 'Buscá: tablet, perfume, PS5';
-$('#q').addEventListener('input', () => { pintar(); marcaML = ''; clearTimeout(tBusca); tBusca = setTimeout(() => buscarML($('#q').value), 450); });
+$('#q').addEventListener('input', () => {
+  filtrosML = {}; pintar(); clearTimeout(tBusca);
+  const q = $('#q').value.trim().slice(0, 60);
+  if (cacheML.has(q)) buscarML(q); else tBusca = setTimeout(() => buscarML($('#q').value), 350);
+});
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
 fetch('ofertas.json?v=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []).then((j) => { ofertas = (Array.isArray(j) ? j : []).slice(0, 200).map(limpiar).filter(Boolean); armar(); });
