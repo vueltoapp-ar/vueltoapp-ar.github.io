@@ -550,6 +550,8 @@ function atajo() {
 function elegirRubro(r) {
   rubro = r;
   $$('#chips .chip').forEach((c) => c.classList.toggle('activo', c.dataset.r === r));
+  const activo = $('#chips .chip.activo');
+  if (activo && innerWidth <= 900) activo.scrollIntoView({inline: 'nearest', block: 'nearest', behavior: QUIETO ? 'auto' : 'smooth'});
   pintar();
 }
 function armar() {
@@ -575,6 +577,7 @@ document.addEventListener('click', (e) => {
 function estadoLimpiar() {
   $('#borrar').hidden = !$('#q').value;
   $('#limpiar').hidden = !($('#q').value || rubro || $('#orden').value !== 'pct');
+  $('.orden').classList.toggle('cambiado', $('#orden').value !== 'pct');
 }
 $('#borrar').addEventListener('click', () => { $('#q').value = ''; pintar(); $('#q').focus(); });
 $('#limpiar').addEventListener('click', () => { $('#q').value = ''; $('#orden').value = 'pct'; elegirRubro(''); });
