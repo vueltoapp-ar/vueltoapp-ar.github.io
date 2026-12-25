@@ -280,13 +280,14 @@ function galeria(fotos, nombre) {
 }
 function fotoActual() { const c = $('#d-carril'); return c ? Math.round(c.scrollLeft / Math.max(1, c.clientWidth)) : 0; }
 function irFoto(i, suave = true) {
-  const c = $('#d-carril'); if (!c) return;
+  const c = $('#d-carril'); if (!c || !c.children.length) return;
   const n = c.children.length; i = (i + n) % n;
   c.scrollTo({left: i * c.clientWidth, behavior: suave && !QUIETO ? 'smooth' : 'auto'});
+  marcarFoto(i);
 }
-function marcarFoto() {
+function marcarFoto(elegida) {
   const c = $('#d-carril'); if (!c) return;
-  const i = fotoActual(), n = c.children.length;
+  const i = elegida ?? fotoActual(), n = c.children.length;
   $$('#d-miniaturas button').forEach((b, k) => b.classList.toggle('activa', k === i));
   const p = $('#d-puntos');
   if (p) p.innerHTML = n > 1 ? Array.from({length: n}, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('') : '';
@@ -294,7 +295,7 @@ function marcarFoto() {
 }
 function armarGaleria() {
   const c = $('#d-carril'); if (!c) return;
-  let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(marcarFoto, 60); }, {passive: true});
+  let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => marcarFoto(), 90); }, {passive: true});
   c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(fotoActual() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(fotoActual() - 1); } });
   marcarFoto();
 }
