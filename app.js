@@ -158,6 +158,7 @@ function tarjeta(o) {
 const carr = { pagina: 0, paginas: 1, timer: null, pausa: false, T: 6000 };
 const porVista = () => Number(getComputedStyle($('#carrusel')).getPropertyValue('--n')) || 3;
 function pintar() {
+  estadoLimpiar();
   const l = filtradas();
   $('#grilla').innerHTML = l.length ? l.map(tarjeta).join('')
     : ofertas.length ? '<div class="vacio"><b>No encontramos esa oferta hoy.</b>Probá con otra palabra o mirá todas las de hoy.<br><button type="button" data-limpiar>Ver todas las ofertas</button></div>'
@@ -199,8 +200,12 @@ $('#carrusel').addEventListener('scroll', () => {
     if (p !== carr.pagina) { carr.pagina = p; paginar(); }
   }, 120);
 }, {passive: true});
-['pointerenter', 'focusin', 'touchstart'].forEach((ev) => $('#carrusel').addEventListener(ev, () => pausar(true), {passive: true}));
-['pointerleave', 'focusout'].forEach((ev) => $('#carrusel').addEventListener(ev, () => pausar(false)));
+// con mouse se pausa al pasar por encima; en celulares solo se frena el temporizador (sin tocar estilos, para no perder el toque)
+$('#carrusel').addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') pausar(true); });
+$('#carrusel').addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') pausar(false); });
+$('#carrusel').addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) pausar(true); });
+$('#carrusel').addEventListener('focusout', () => { if (!carr.pausa) return; pausar(false); });
+$('#carrusel').addEventListener('touchstart', () => { carr.pausa = true; clearTimeout(carr.timer); }, {passive: true});
 $('#carrusel').addEventListener('touchend', () => setTimeout(() => pausar(false), 4000), {passive: true});
 $('#puntos').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) ir(Number(b.dataset.p)); });
 $('#ant').addEventListener('click', () => ir(carr.pagina - 1));
@@ -258,12 +263,27 @@ function cerrar(volver = true) {
   if (ultimoFoco) ultimoFoco.focus({preventScroll: true});
   pausar(false);
 }
+function tarjetaTocada(e) {
+  const t = e.target.closest('.tarjeta'); if (!t) return null;
+  return ofertas.find((x) => x.id === t.dataset.id) || null;
+}
+let toque0 = null, ultimoToque = 0;
+$('#grilla').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') toque0 = {x: e.clientX, y: e.clientY, t: Date.now()}; });
+$('#grilla').addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'mouse' || !toque0) return;
+  const quieto = Math.hypot(e.clientX - toque0.x, e.clientY - toque0.y) < 10 && Date.now() - toque0.t < 600;
+  toque0 = null;
+  const o = quieto && tarjetaTocada(e);
+  if (o) { e.preventDefault(); abrir(o); ultimoToque = Date.now(); }
+});
 $('#grilla').addEventListener('click', (e) => {
+  if (Date.now() - ultimoToque < 700) return;
   if (e.target.closest('[data-limpiar]')) { $('#q').value = ''; elegirRubro(''); return; }
   const t = e.target.closest('.tarjeta'); if (!t) return;
   const o = ofertas.find((x) => x.id === t.dataset.id); if (o) abrir(o);
 });
 $('#detalle').addEventListener('click', (e) => {
+  if (Date.now() - ultimoToque < 700) return; // el clic fantasma del mismo toque que abrió el detalle
   if (e.target.closest('[data-cerrar]')) return cerrar();
   const m = e.target.closest('[data-foto]');
   if (m) { const f = $('#d-foto'); f.dataset.k = 0; f.src = m.dataset.foto; $$('.d-miniaturas button').forEach((b) => b.classList.toggle('activa', b === m)); }
@@ -552,6 +572,12 @@ document.addEventListener('click', (e) => {
   const p = e.target.closest('footer [data-paso]');
   if (p && window.irPaso) setTimeout(() => window.irPaso(Number(p.dataset.paso)), 400);
 });
+function estadoLimpiar() {
+  $('#borrar').hidden = !$('#q').value;
+  $('#limpiar').hidden = !($('#q').value || rubro || $('#orden').value !== 'pct');
+}
+$('#borrar').addEventListener('click', () => { $('#q').value = ''; pintar(); $('#q').focus(); });
+$('#limpiar').addEventListener('click', () => { $('#q').value = ''; $('#orden').value = 'pct'; elegirRubro(''); });
 if (innerWidth < 520) $('#q').placeholder = 'Buscá: tablet, perfume, PS5';
 $('#q').addEventListener('input', pintar);
 $('#orden').addEventListener('input', pintar);
