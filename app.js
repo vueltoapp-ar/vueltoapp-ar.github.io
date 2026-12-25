@@ -159,6 +159,7 @@ const carr = { pagina: 0, paginas: 1, timer: null, pausa: false, T: 6000 };
 const porVista = () => Number(getComputedStyle($('#carrusel')).getPropertyValue('--n')) || 3;
 function pintar() {
   estadoLimpiar();
+  $('#carrusel').hidden = false;
   const l = filtradas();
   $('#grilla').innerHTML = l.length ? l.map(tarjeta).join('')
     : ofertas.length ? vacioBusqueda()
@@ -546,6 +547,59 @@ function vacioBusqueda() {
     <button type="button" data-limpiar>Ver las ofertas de hoy</button></div></div>`;
 }
 
+// ---------- buscador en vivo: productos reales del catálogo de Mercado Libre (servicio en Cloudflare) ----------
+const API = 'https://vuelto.vueltoapp.workers.dev';
+const cacheML = new Map();
+let pedidoML = null, marcaML = '', tBusca;
+function tarjetaML(x) {
+  const f = webp(urlSegura(x.fotos && x.fotos[0], HOST_FOTO));
+  const link = urlSegura(x.oferta && x.oferta.link || x.link, HOSTS_LINK);
+  if (!f || !link) return '';
+  const datos = (Array.isArray(x.datos) ? x.datos : []).slice(0, 2).map((d) => `<li>${esc(texto(d, 40))}</li>`).join('');
+  const o = x.oferta && num(x.oferta.ahora, 1e9) !== null ? x.oferta : null;
+  return `<a class="ml-tarjeta" href="${esc(link)}" target="_blank" rel="sponsored noopener" data-quitar>
+    <div class="img">${img(f, 'loading="lazy"')}${o ? `<span class="menos">-${num(o.pct, 99) || 0}%</span>` : ''}</div>
+    <div class="cuerpo">
+      ${x.marca ? `<small>${esc(texto(x.marca, 30))}</small>` : ''}
+      <h4>${esc(texto(x.nombre, 120))}</h4>
+      ${datos ? `<ul>${datos}</ul>` : ''}
+      ${o ? `<div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div><span class="ver">Oferta elegida por Vuelto ${ICO.flecha}</span>`
+          : `<span class="ver">Ver precio en Mercado Libre ${ICO.flecha}</span>`}
+    </div></a>`;
+}
+function pintarML(q, d) {
+  const bloque = $('#ml-bloque');
+  if (!d || !Array.isArray(d.resultados)) { bloque.hidden = true; return; }
+  const lista = d.resultados.filter((x) => !marcaML || (x.marca || '').toLowerCase() === marcaML);
+  $('#ml-titulo').textContent = `«${q}» en Mercado Libre`;
+  const todos = urlSegura(d.busqueda, /^listado\.mercadolibre\.com\.ar$/);
+  $('#ml-todos').hidden = !todos; if (todos) $('#ml-todos').href = todos;
+  const marcas = (Array.isArray(d.marcas) ? d.marcas : []).slice(0, 10).map((m) => texto(m, 30)).filter(Boolean);
+  $('#ml-marcas').innerHTML = marcas.length > 1 ? [`<button class="chip ${marcaML ? '' : 'activo'}" data-m="">Todas las marcas</button>`,
+    ...marcas.map((m) => `<button class="chip ${marcaML === m.toLowerCase() ? 'activo' : ''}" data-m="${esc(m.toLowerCase())}">${esc(m)}</button>`)].join('') : '';
+  $('#ml-grilla').innerHTML = lista.map(tarjetaML).join('') || '<p class="ml-nada">No encontramos productos con ese filtro.</p>';
+  bloque.hidden = false;
+  // si no hay ofertas elegidas para lo buscado, los resultados de Mercado Libre pasan al frente
+  const sinPropias = !!$('#grilla .vacio');
+  $('#carrusel').hidden = sinPropias && d.resultados.length > 0;
+  bloque.classList.toggle('solo', sinPropias);
+}
+async function buscarML(q) {
+  q = q.trim().slice(0, 60);
+  if (q.length < 3) { $('#ml-bloque').hidden = true; return; }
+  if (cacheML.has(q)) return pintarML(q, cacheML.get(q));
+  if (pedidoML) pedidoML.abort();
+  pedidoML = new AbortController();
+  $('#ml-bloque').hidden = false; $('#ml-titulo').textContent = `Buscando «${q}» en Mercado Libre…`; $('#ml-grilla').innerHTML = '';
+  try {
+    const r = await fetch(`${API}/buscar?q=${encodeURIComponent(q)}`, {signal: pedidoML.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
+    const d = r.ok ? await r.json() : null;
+    if (d) cacheML.set(q, d);
+    if ($('#q').value.trim().slice(0, 60) === q) pintarML(q, d);
+  } catch (e) { if (e.name !== 'AbortError') $('#ml-bloque').hidden = true; }
+}
+$('#ml-marcas').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; marcaML = b.dataset.m; const q = $('#q').value.trim().slice(0, 60); if (cacheML.has(q)) pintarML(q, cacheML.get(q)); });
+
 // ---------- entrar a Mercado Libre desde Vuelto (toda compra en las 24 h siguientes nos ayuda) ----------
 let AFI = null;
 function atajo() {
@@ -593,12 +647,12 @@ function estadoLimpiar() {
   $('#limpiar').hidden = !($('#q').value || rubro || $('#orden').value !== 'pct');
   $('.orden').classList.toggle('cambiado', $('#orden').value !== 'pct');
 }
-$('#borrar').addEventListener('click', () => { $('#q').value = ''; pintar(); $('#q').focus(); });
-$('#limpiar').addEventListener('click', () => { $('#q').value = ''; $('#orden').value = 'pct'; elegirRubro(''); });
+$('#borrar').addEventListener('click', () => { $('#q').value = ''; pintar(); $('#ml-bloque').hidden = true; $('#q').focus(); });
+$('#limpiar').addEventListener('click', () => { $('#q').value = ''; $('#orden').value = 'pct'; $('#ml-bloque').hidden = true; elegirRubro(''); });
 if (innerWidth < 520) $('#q').placeholder = 'Buscá: tablet, perfume, PS5';
-$('#q').addEventListener('input', pintar);
+$('#q').addEventListener('input', () => { pintar(); marcaML = ''; clearTimeout(tBusca); tBusca = setTimeout(() => buscarML($('#q').value), 450); });
 $('#orden').addEventListener('input', pintar);
-$('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
+$('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
 fetch('ofertas.json?v=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []).then((j) => { ofertas = (Array.isArray(j) ? j : []).slice(0, 200).map(limpiar).filter(Boolean); armar(); });
 
 // la página no se deja meter dentro de otra
