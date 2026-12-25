@@ -1,65 +1,5 @@
 [
 {
-"id": "MLA45379339",
-"nombre": "Horizon Zero Dawn Remasterizado para PS5",
-"titulo": "Horizon Zero Dawn Remasterizado",
-"ahora": 39999,
-"antes": 124999,
-"pct": 68,
-"cuotas": 3,
-"envio": null,
-"rubro": "tecnología",
-"link": "https://www.mercadolibre.com.ar/p/MLA45379339?matt_word=vueltoapp&matt_tool=26682108",
-"foto": "https://http2.mlstatic.com/D_NQ_NP_862362-MLA84556665080_052025-F.jpg",
-"fotos": [
-"https://http2.mlstatic.com/D_NQ_NP_862362-MLA84556665080_052025-F.jpg",
-"https://http2.mlstatic.com/D_NQ_NP_826759-MLA88850064481_072025-F.jpg",
-"https://http2.mlstatic.com/D_NQ_NP_782242-MLA84556557112_052025-F.jpg",
-"https://http2.mlstatic.com/D_NQ_NP_696772-MLA84556655154_052025-F.jpg",
-"https://http2.mlstatic.com/D_NQ_NP_738501-MLA84556655156_052025-F.jpg",
-"https://http2.mlstatic.com/D_NQ_NP_727747-MLA84556557140_052025-F.jpg"
-],
-"datos": [
-"Edición: Remasterizada",
-"Plataforma: PlayStation 5",
-"Género: Acción y aventura",
-"Jugadores: 1 offline"
-],
-"frase": "Redescubrí el mundo de Aloy con una fidelidad visual impactante en tu PlayStation 5.",
-"ficha": [
-[
-"Formato",
-"Físico"
-],
-[
-"Desarrollador",
-"Guerrilla / Nixxes"
-],
-[
-"Lanzamiento",
-"31 de octubre de 2024"
-],
-[
-"Compatibilidad",
-"DualSense"
-],
-[
-"Clasificación",
-"ESRB Teen"
-],
-[
-"Audio",
-"Español"
-]
-],
-"garantia": null,
-"incluye": "Juego completo, expansión Tierras Heladas y extras digitales",
-"ideal": "Amantes de la acción y mundos abiertos",
-"trailer": "https://www.youtube.com/watch?v=Lq594XmpPBg",
-"fecha": "2026-12-24",
-"historial": []
-},
-{
 "id": "MLA3958593266",
 "nombre": "Samsung Galaxy Tab A11 EE",
 "titulo": "Samsung Galaxy Tab A11",
@@ -120,6 +60,66 @@
 "incluye": "Cable USB-C, guía de inicio rápido y guía de usuario.",
 "ideal": "Actividades diarias y portabilidad.",
 "trailer": null,
+"fecha": "2026-12-25",
+"historial": []
+},
+{
+"id": "MLA45379339",
+"nombre": "Horizon Zero Dawn Remasterizado para PS5",
+"titulo": "Horizon Zero Dawn Remasterizado",
+"ahora": 39999,
+"antes": 124999,
+"pct": 68,
+"cuotas": 3,
+"envio": null,
+"rubro": "tecnología",
+"link": "https://www.mercadolibre.com.ar/p/MLA45379339?matt_word=vueltoapp&matt_tool=26682108",
+"foto": "https://http2.mlstatic.com/D_NQ_NP_862362-MLA84556665080_052025-F.jpg",
+"fotos": [
+"https://http2.mlstatic.com/D_NQ_NP_862362-MLA84556665080_052025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_826759-MLA88850064481_072025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_782242-MLA84556557112_052025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_696772-MLA84556655154_052025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_738501-MLA84556655156_052025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_727747-MLA84556557140_052025-F.jpg"
+],
+"datos": [
+"Edición: Remasterizada",
+"Plataforma: PlayStation 5",
+"Género: Acción y aventura",
+"Jugadores: 1 offline"
+],
+"frase": "Redescubrí el mundo de Aloy con una fidelidad visual impactante en tu PlayStation 5.",
+"ficha": [
+[
+"Formato",
+"Físico"
+],
+[
+"Desarrollador",
+"Guerrilla / Nixxes"
+],
+[
+"Lanzamiento",
+"31 de octubre de 2024"
+],
+[
+"Compatibilidad",
+"DualSense"
+],
+[
+"Clasificación",
+"ESRB Teen"
+],
+[
+"Audio",
+"Español"
+]
+],
+"garantia": null,
+"incluye": "Juego completo, expansión Tierras Heladas y extras digitales",
+"ideal": "Amantes de la acción y mundos abiertos",
+"trailer": "https://www.youtube.com/watch?v=Lq594XmpPBg",
 "fecha": "2026-12-24",
 "historial": []
 },
