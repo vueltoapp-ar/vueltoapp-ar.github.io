@@ -163,6 +163,7 @@ function pintar() {
   $('#grilla').innerHTML = l.length ? l.map(tarjeta).join('')
     : ofertas.length ? vacioBusqueda()
     : '<div class="vacio"><b>Las ofertas de hoy están por salir.</b>Sumate al canal de Telegram y te llegan apenas las publicamos.</div>';
+  $('#grilla').classList.toggle('sola', !l.length);
   $('#carrusel').scrollLeft = 0;
   carr.pagina = 0;
   paginar();
