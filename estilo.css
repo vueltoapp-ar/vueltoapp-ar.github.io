@@ -548,5 +548,6 @@ footer{padding-top:24px;color:var(--tinta2);font-size:14px;overflow:hidden}
   .apoyo{padding-top:8px}
 }
 .vacio-acciones{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
-.vacio-acciones .comprar-ml{background:var(--azul);color:#fff;height:48px}
+.vacio-acciones .comprar-ml{background:var(--azul);color:#fff;height:auto;min-height:48px;padding:12px 20px;white-space:normal;text-align:center;line-height:1.25}
 .vacio-acciones button{margin-top:0;height:48px;padding:0 18px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--linea)}
+.pista.sola{display:block}
