@@ -161,7 +161,7 @@ function pintar() {
   estadoLimpiar();
   const l = filtradas();
   $('#grilla').innerHTML = l.length ? l.map(tarjeta).join('')
-    : ofertas.length ? '<div class="vacio"><b>No encontramos esa oferta hoy.</b>Probá con otra palabra o mirá todas las de hoy.<br><button type="button" data-limpiar>Ver todas las ofertas</button></div>'
+    : ofertas.length ? vacioBusqueda()
     : '<div class="vacio"><b>Las ofertas de hoy están por salir.</b>Sumate al canal de Telegram y te llegan apenas las publicamos.</div>';
   $('#carrusel').scrollLeft = 0;
   carr.pagina = 0;
@@ -534,11 +534,24 @@ function armarCinta() {
   mov.addEventListener('click', (e) => { const b = e.target.closest('.cinta-item'); if (!b) return; const o = ofertas.find((x) => x.id === b.dataset.id); if (o) abrir(o); });
 }
 
+// sin ofertas para lo buscado: lo llevamos a esa búsqueda en Mercado Libre (con nuestro link, lo que compre en 24 h nos ayuda)
+function vacioBusqueda() {
+  const q = $('#q').value.trim().slice(0, 60);
+  const slug = norm(q).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!q || !slug || !AFI) return '<div class="vacio"><b>No encontramos esa oferta hoy.</b>Probá con otra palabra o mirá todas las de hoy.<br><button type="button" data-limpiar>Ver todas las ofertas</button></div>';
+  const url = `https://listado.mercadolibre.com.ar/${slug}?matt_word=${encodeURIComponent(AFI.w)}&matt_tool=${encodeURIComponent(AFI.t)}`;
+  return `<div class="vacio"><b>Hoy no elegimos ofertas de «${esc(q)}».</b>Mirá todas las opciones en Mercado Libre, o sumate al canal y te avisamos cuando aparezca una buena.
+    <div class="vacio-acciones"><a class="boton comprar-ml" href="${esc(url)}" target="_blank" rel="sponsored noopener">Ver «${esc(q)}» en Mercado Libre</a>
+    <button type="button" data-limpiar>Ver las ofertas de hoy</button></div></div>`;
+}
+
 // ---------- entrar a Mercado Libre desde Vuelto (toda compra en las 24 h siguientes nos ayuda) ----------
+let AFI = null;
 function atajo() {
   for (const o of ofertas) {
     const u = new URL(o.link), w = u.searchParams.get('matt_word'), t = u.searchParams.get('matt_tool');
     if (w && t && /^[\w-]{1,40}$/.test(w) && /^\d{1,15}$/.test(t)) {
+      AFI = {w, t};
       $('#atajo').href = `https://www.mercadolibre.com.ar/?matt_word=${encodeURIComponent(w)}&matt_tool=${encodeURIComponent(t)}`;
       $('#apoyo').hidden = false;
       return;
@@ -562,8 +575,8 @@ function armar() {
   tipear(reales.length ? reales : ['esa tablet', 'ese perfume', 'esa freidora']);
   $('#sugerencias').innerHTML = rubros.slice(0, 4).map((r) => `<button type="button" data-r="${esc(r)}">${esc(nombreRubro(r))}</button>`).join('');
   $('#sugerencias').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; elegirRubro(b.dataset.r); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
-  pintar();
   atajo();
+  pintar();
   const base = [...ofertas].sort((a, b) => b.pct - a.pct).slice(0, 5);
   if (base.length) { demoApp(base); pasos(base); armarPanel(base); armarCinta(); }
   desdeHash();
