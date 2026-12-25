@@ -417,8 +417,20 @@ footer{padding-top:24px;color:var(--tinta2);font-size:14px;overflow:hidden}
 @keyframes aparece{from{opacity:0}}
 @keyframes sube{from{opacity:0;transform:translateY(24px) scale(.98)}}
 .d-galeria{min-width:0;padding:28px;border-right:1px solid var(--linea);display:flex;flex-direction:column;gap:14px;position:sticky;top:0;align-self:start}
-.d-principal{aspect-ratio:1/1;display:grid;place-items:center;background:#fff;border-radius:20px}
-.d-principal img{max-height:100%;max-width:100%;object-fit:contain}
+.d-visor{position:relative}
+.d-carril{display:flex;aspect-ratio:1/1;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:20px;background:#fff;outline:none;overscroll-behavior-x:contain}
+.d-carril::-webkit-scrollbar{display:none}
+.d-foto{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;padding:4px}
+.d-foto img{max-height:100%;max-width:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+.d-flecha{position:absolute;top:50%;width:42px;height:42px;margin-top:-21px;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 4px 14px rgba(11,18,32,.14),inset 0 0 0 1px var(--linea);display:grid;place-items:center;color:var(--tinta);opacity:0;transition:opacity .2s,transform .2s}
+.d-flecha svg{width:18px;height:18px}
+.d-flecha.ant{left:10px}.d-flecha.sig{right:10px}
+@media (hover:hover){.d-visor:hover .d-flecha{opacity:1}.d-flecha:hover{transform:scale(1.06)}}
+.d-flecha:focus-visible{opacity:1}
+.d-puntos{position:absolute;left:0;right:0;bottom:10px;display:none;justify-content:center;gap:6px;pointer-events:none}
+.d-puntos i{width:6px;height:6px;border-radius:6px;background:rgba(11,18,32,.22);transition:width .3s var(--suave),background .3s}
+.d-puntos i.on{width:16px;background:var(--tinta)}
+@media (hover:none){.d-puntos{display:flex}}
 .d-miniaturas{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 .d-miniaturas button{flex:none;width:64px;height:64px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--linea);padding:6px}
 .d-miniaturas button.activa{box-shadow:inset 0 0 0 2px var(--tinta)}
@@ -487,7 +499,8 @@ footer{padding-top:24px;color:var(--tinta2);font-size:14px;overflow:hidden}
   .detalle-hoja{grid-template-columns:minmax(0,1fr);border-radius:26px 26px 0 0;max-height:92svh;animation-name:subemovil}
   @keyframes subemovil{from{transform:translateY(100%)}}
   .d-galeria{position:static;border-right:0;border-bottom:1px solid var(--linea);padding:20px}
-  .d-principal{aspect-ratio:4/3}
+  .d-carril{aspect-ratio:4/3}
+  .d-miniaturas{display:none}
   .d-info{padding:22px 20px calc(24px + env(safe-area-inset-bottom))}
   .d-info h2{font-size:24px}.d-info .precio .ahora{font-size:34px}
 }
@@ -576,3 +589,58 @@ footer{padding-top:24px;color:var(--tinta2);font-size:14px;overflow:hidden}
 @media (max-width:900px){.ml-grilla{grid-template-columns:repeat(2,1fr);gap:10px}.ml-tarjeta{border-radius:18px}.ml-tarjeta .img img{inset:10px;width:calc(100% - 20px);height:calc(100% - 20px)}.ml-tarjeta .cuerpo{padding:10px 12px 12px}.ml-tarjeta h4{font-size:13.5px}.ml-tarjeta ul{display:none}.ml-marcas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ml-marcas .chip{flex:none}}
 .carrusel[hidden]{display:none}
 .ml-bloque.solo{margin-top:8px}
+
+/* tienda de cada producto (hoy Mercado Libre; mañana, varias) */
+.tienda{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;background:rgba(255,255,255,.95);box-shadow:inset 0 0 0 1px var(--linea);font-size:11.5px;font-weight:600;color:var(--tinta2);letter-spacing:0;white-space:nowrap}
+.tienda::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--azul)}
+.tarjeta .img .tienda,.ml-tarjeta .img .tienda{position:absolute;left:12px;bottom:12px;z-index:1}
+.d-sello{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.d-marca{font-size:12px;font-weight:600;color:var(--gris);text-transform:uppercase;letter-spacing:.06em}
+/* cargando: rueda y esqueletos, para que se note que está buscando */
+.cargando{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:44px 20px;background:var(--blanco);border-radius:24px;box-shadow:inset 0 0 0 1px var(--linea);text-align:center;color:var(--tinta2)}
+.cargando b{color:var(--tinta);font-size:18px;letter-spacing:-.02em;margin-top:6px}
+.cargando span:not(.rueda){font-size:14px}
+.d-info .cargando{box-shadow:none;background:var(--fondo);padding:22px 16px;border-radius:16px}
+.d-solo{grid-column:1/-1;min-height:320px;justify-content:center}
+.rueda{width:30px;height:30px;border-radius:50%;border:3px solid var(--celeste2);border-top-color:var(--azul);animation:gira .8s linear infinite;flex:none}
+.rueda.chica{display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:-2px;margin-right:6px}
+@keyframes gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rueda{animation:gira 1.6s linear infinite!important}}
+.esqueleto{pointer-events:none}
+.esqueleto .img,.esqueleto i{background:linear-gradient(90deg,#EEF1F5 0%,#F7F9FB 50%,#EEF1F5 100%);background-size:200% 100%;animation:brillo 1.2s ease-in-out infinite}
+.esqueleto i{display:block;height:12px;border-radius:6px}
+.esqueleto i.corta{width:55%}
+@keyframes brillo{to{background-position:-200% 0}}
+/* lo buscado, en el azul de la casa */
+.ml-cab h3 .q{color:var(--azul)}
+.ml-cuenta{color:var(--gris);font-size:14px;margin:-4px 0 14px}
+.ml-cuenta button{color:var(--azul);font-weight:600}
+.ml-filtros{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
+.ml-filtros:empty{display:none}
+.ml-fila{display:flex;align-items:center;gap:12px;min-width:0}
+.ml-etq{flex:none;width:92px;font-size:13px;font-weight:600;color:var(--gris)}
+.ml-chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.ml-chips .chip{height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px}
+.ml-chips .chip small{font-size:11.5px;color:var(--gris2);font-weight:600}
+.ml-chips .chip.activo small{color:rgba(255,255,255,.6)}
+button.ml-tarjeta{text-align:left;width:100%;cursor:pointer}
+.d-precio-ml{display:flex;gap:12px;align-items:flex-start;background:var(--celeste);border-radius:16px;padding:14px 16px}
+.d-precio-ml svg{width:22px;height:22px;flex:none;color:var(--azul);margin-top:1px}
+.d-precio-ml b{display:block;font-size:15px;font-weight:650;letter-spacing:-.01em}
+.d-precio-ml span{display:block;font-size:13.5px;color:var(--tinta2);margin-top:2px}
+.d-puntos-lista{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14.5px;color:var(--tinta2)}
+.d-puntos-lista li{position:relative;padding-left:18px}
+.d-puntos-lista li::before{content:"";position:absolute;left:2px;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--azul)}
+.d-desc{font-size:14.5px;color:var(--tinta2);max-height:9.5em;overflow:hidden;position:relative;display:flex;flex-direction:column;gap:10px}
+.d-desc::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3em;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.d-desc.abierta{max-height:none}.d-desc.abierta::after{display:none}
+.d-leer{align-self:flex-start;color:var(--azul);font-weight:600;font-size:14px;margin-top:-8px}
+@media (max-width:900px){
+  .ml-fila{flex-direction:column;align-items:stretch;gap:6px}
+  .ml-etq{width:auto}
+  .ml-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
+  .ml-chips::-webkit-scrollbar{display:none}
+  .ml-chips .chip{flex:none;height:34px}
+  .tienda{height:22px;font-size:10.5px;padding:0 8px}
+  .tarjeta .img .tienda,.ml-tarjeta .img .tienda{left:8px;bottom:8px}
+}
