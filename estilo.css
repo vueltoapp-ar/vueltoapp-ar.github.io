@@ -521,3 +521,29 @@ footer{padding-top:24px;color:var(--tinta2);font-size:14px;overflow:hidden}
 .limpiar[hidden]{display:none}
 .limpiar svg{width:14px;height:14px}
 @media (hover:hover){.limpiar:hover{background:var(--celeste)}}
+
+/* móvil primero: filtros en una sola fila deslizable y secciones más compactas */
+@media (max-width:900px){
+  section{padding:44px 0}
+  .ofertas{padding-top:36px;padding-bottom:20px}
+  .como{padding-top:36px}
+  .encabezado{margin-bottom:20px}
+  .encabezado p{font-size:16px;margin-top:10px}
+  .encabezado.centro{margin-bottom:28px}
+  .filtros{flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * max(20px,env(safe-area-inset-left)));padding:2px max(20px,env(safe-area-inset-left));margin-bottom:10px;scroll-padding-left:20px;scroll-padding-right:72px}
+  .filtros::-webkit-scrollbar{display:none}
+  .chips,.filtros-der{display:contents}
+  .chip,.limpiar,.orden{flex:none}
+  .limpiar{order:0;width:40px;padding:0;justify-content:center;background:var(--celeste);color:var(--azul)}.limpiar span{display:none}
+  .limpiar svg{width:15px;height:15px}
+  .orden{order:3;position:sticky;right:0;margin-left:auto;padding-left:14px;background:linear-gradient(90deg,rgba(245,247,250,0),var(--fondo) 14px)}
+  .orden select{width:44px;padding:0;color:transparent;text-indent:-999px;background-color:#fff;background-repeat:no-repeat;background-position:center;background-size:17px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232B5592' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4'/%3E%3C/svg%3E")}
+  .orden select option{color:var(--tinta)}
+  .orden.cambiado select{background-color:var(--tinta);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4'/%3E%3C/svg%3E")}
+  .chips .chip{order:1}
+  .tarjeta .precio{row-gap:0;column-gap:8px}
+  .carrusel{padding-top:6px;padding-bottom:12px}
+  .paginas{margin-top:4px}
+  .cta{padding-top:8px}
+  .apoyo{padding-top:8px}
+}
