@@ -29,6 +29,10 @@ const webp = (u) => u && u.replace(/\/D_(NQ_NP_2X_|NQ_NP_|Q_NP_2X_|Q_NP_)?/, '/D
 const VARIANTES = [['D_NQ_NP_2X_', '-F.webp'], ['D_NQ_NP_', '-F.webp'], ['D_NQ_NP_', '-W.webp'], ['D_NQ_NP_', '-O.webp'], ['D_NQ_NP_2X_', '-T.webp'], ['D_NQ_NP_', '-O.jpg']];
 const otra = (u, k) => u.replace(/\/D_NQ_NP_(2X_)?/, '/' + VARIANTES[k][0]).replace(/-[A-Z]{1,2}\.(jpe?g|png|webp)$/i, VARIANTES[k][1]);
 const lista = (a, n, largo) => (Array.isArray(a) ? a.slice(0, n).map((d) => texto(d, largo)).filter(Boolean) : []);
+// precios con su fecha real, publicados por el canal oficial de afiliados: [[fecha, precio], …]
+const puntos = (a) => (Array.isArray(a) ? a.slice(-120).filter((p) => Array.isArray(p) && /^\d{4}-\d{2}-\d{2}$/.test(p[0]) && num(p[1], 1e9) !== null).map((p) => [p[0], p[1]]) : []);
+let PRECIOS = {};
+const historialDe = (id) => (Object.hasOwn(PRECIOS, id) ? puntos(PRECIOS[id]) : []);
 function limpiar(o) {
   if (!o || typeof o !== 'object') return null;
   const link = urlSegura(o.link, HOSTS_LINK);
@@ -36,7 +40,7 @@ function limpiar(o) {
   const ahora = num(o.ahora, 1e9), pct = num(o.pct, 99);
   if (!link || !fotos.length || ahora === null || pct === null) return null;
   const ficha = Array.isArray(o.ficha) ? o.ficha.slice(0, 12).map((f) => Array.isArray(f) ? [texto(f[0], 40), texto(String(f[1] ?? ''), 80)] : null).filter((f) => f && f[0] && f[1]) : [];
-  const historial = Array.isArray(o.historial) ? o.historial.slice(-120).filter((p) => Array.isArray(p) && /^\d{4}-\d{2}-\d{2}$/.test(p[0]) && num(p[1], 1e9) !== null).map((p) => [p[0], p[1]]) : [];
+  const historial = puntos(o.historial);
   return { id: texto(o.id, 40).replace(/[^\w-]/g, ''), nombre: texto(o.nombre, 160), titulo: texto(o.titulo, 120), ahora, pct, antes: num(o.antes, 1e9),
     cuotas: num(o.cuotas, 48), envio: texto(o.envio, 60) || null, rubro: texto(o.rubro, 30), link, fotos, foto: fotos[0], fecha: texto(o.fecha, 10),
     datos: lista(o.datos, 6, 120), frase: texto(o.frase, 220), ficha, garantia: texto(o.garantia, 80), incluye: texto(o.incluye, 120), ideal: texto(o.ideal, 120), historial };
@@ -69,7 +73,7 @@ const fechaCorta = (f) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f || '');
 let idGraf = 0;
 function curvaReal(o, w, h) {
   const pts = o.historial.map((p) => p[1]);
-  if (pts[pts.length - 1] !== o.ahora) pts.push(o.ahora);
+  if (o.ahora && pts[pts.length - 1] !== o.ahora) pts.push(o.ahora);
   const max = Math.max(...pts), min = Math.min(...pts), rango = max - min || 1, prom = pts.reduce((a, b) => a + b, 0) / pts.length;
   const Y = (v) => 8 + (1 - (v - min) / rango) * (h - 18);
   const xy = pts.map((v, i) => [i / (pts.length - 1) * w, Y(v)]);
@@ -83,16 +87,16 @@ function curvaReal(o, w, h) {
     <path class="curva" d="${d}" vector-effect="non-scaling-stroke"/>
     <circle class="area" cx="${xy[im][0].toFixed(1)}" cy="${xy[im][1].toFixed(1)}" r="3" fill="#fff" stroke="#2B5592" stroke-width="1.5"/>
     <circle class="area" cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="4" fill="#2B5592" stroke="#fff" stroke-width="2"/></svg>`;
-  return { svg, min, max, prom, n: o.historial.length, desde: fechaCorta(o.historial[0][0]) };
+  return { svg, min, max, prom, n: pts.length, desde: fechaCorta(o.historial[0][0]), hasta: o.ahora ? 'Hoy' : fechaCorta(o.historial[o.historial.length - 1][0]) };
 }
 function analisis(o, modo = 'app') {
-  const real = o.historial.length >= 4;
+  const real = o.historial.length >= 3;
   const cuota = o.cuotas ? `${o.cuotas} × ${pesos(o.ahora / o.cuotas)}` : null;
   if (real) {
     const c = curvaReal(o, 300, modo === 'grande' ? 96 : 70);
     const bajoProm = Math.round((1 - o.ahora / c.prom) * 100);
-    const veredicto = o.ahora <= c.min ? `Mínimo de ${c.n} días` : bajoProm > 0 ? `${bajoProm}% debajo del promedio` : 'Cerca de su promedio';
-    return `<div class="an ${modo}"><div class="an-ti"><span>Historial de precio · ${c.n} días</span><span class="an-veredicto">${veredicto}</span></div>
+    const veredicto = o.ahora <= c.min ? 'El más bajo que vimos' : bajoProm > 0 ? `${bajoProm}% debajo del promedio` : 'Cerca de su promedio';
+    return `<div class="an ${modo}"><div class="an-ti"><span>Historial de precio · ${c.n} registros</span><span class="an-veredicto">${veredicto}</span></div>
       ${c.svg}<div class="an-eje"><span>${esc(c.desde)}</span><span>Promedio ${pesos(c.prom)}</span><span>Hoy</span></div>
       <div class="an-datos"><div><small>Mínimo</small><b>${pesos(c.min)}</b></div><div><small>Máximo</small><b>${pesos(c.max)}</b></div><div><small>Hoy</small><b>${pesos(o.ahora)}</b></div></div></div>`;
   }
@@ -104,7 +108,18 @@ function analisis(o, modo = 'app') {
       <div class="an-fila hoy"><span>Hoy</span><span class="an-pista"><i style="--w:${w}%"></i></span><b>${pesos(o.ahora)}</b></div>
     </div>
     <div class="an-datos"><div><small>Ahorrás</small><b>${pesos(o.antes - o.ahora)}</b></div><div><small>Pagás</small><b>${w}% del total</b></div><div><small>${cuota ? 'Sin interés' : 'Envío'}</small><b>${esc(cuota || o.envio || 'Según vendedor')}</b></div></div>
-    ${modo === 'grande' ? '<p class="an-nota">Seguimos este precio todos los días: el historial va a aparecer acá a medida que se junta.</p>' : ''}</div>`;
+    ${modo === 'grande' ? '<p class="an-nota">Precio y descuento informados por el programa oficial de afiliados de Mercado Libre.</p>' : ''}</div>`;
+}
+
+// un producto del catálogo sin precio de hoy: lo que valió cada vez que el canal oficial lo publicó
+function preciosVistos(id) {
+  const h = historialDe(id);
+  if (!h.length) return '';
+  const [f, v] = h[h.length - 1], c = h.length >= 3 ? curvaReal({historial: h}, 300, 96) : null, min = Math.min(...h.map((p) => p[1]));
+  return `<div class="an grande dibujado"><div class="an-ti"><span>Precios que vimos</span>${h.length > 1 ? `<span class="an-veredicto">${h.length} registros</span>` : ''}</div>
+    ${c ? `${c.svg}<div class="an-eje"><span>${esc(c.desde)}</span><span>Promedio ${pesos(c.prom)}</span><span>${esc(c.hasta)}</span></div>` : ''}
+    <div class="an-datos"><div><small>Última oferta, ${esc(fechaCorta(f))}</small><b>${pesos(v)}</b></div>${h.length > 1 ? `<div><small>El más bajo</small><b>${pesos(min)}</b></div>` : ''}</div>
+    <p class="an-nota">Precios publicados por el programa oficial de afiliados de Mercado Libre.</p></div>`;
 }
 
 // ---------- cabecera y palabra que se escribe sola ----------
@@ -547,7 +562,7 @@ function armarPanel(base) {
       <div class="bo-nav">
         <span class="on">${ico('<path d="M3 12h4l3-8 4 16 3-8h4"/>')}Radar</span>
         <span>${ico('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/>')}Ofertas</span>
-        <span>${ico('<path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>')}Historial</span>
+        <span>${ico('<path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>')}Rubros</span>
         <span>${ico('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/>')}Alertas</span>
       </div></aside>
     <div class="bo-main">
@@ -746,6 +761,7 @@ function hojaML(x, det, estado) {
       <h2 id="d-titulo">${esc(nombre)}</h2>
       ${oferta ? `<div class="precio"><span class="ahora">${pesos(oferta.ahora)}</span>${oferta.antes && oferta.antes > oferta.ahora ? `<span class="antes">${pesos(oferta.antes)}</span>` : ''}</div>`
         : `<div class="d-precio-ml">${ICO.escudo}<div><b>Precio y envío, actualizados en Mercado Libre</b><span>Mercado Libre no comparte el precio de cada publicación con otras apps. Lo ves en un toque y comprás ahí, con su Compra Protegida.</span></div></div>`}
+      ${oferta ? '' : preciosVistos(x.id)}
       ${estado === 'cargando' ? cargando('Cargando el detalle') : ''}
       ${caract.length ? `<p class="d-titulo-lista">Lo más importante</p><ul class="d-puntos-lista">${caract.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
       ${!det && x.datos && x.datos.length ? `<div class="d-lista">${lista(x.datos, 4, 40).map((d) => { const k = d.indexOf(':'); return k > 0 ? fila(d.slice(0, k), d.slice(k + 1).trim()) : ''; }).join('')}</div>` : ''}
@@ -845,7 +861,33 @@ $('#q').addEventListener('input', () => {
 });
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
-fetch('ofertas.json?v=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []).then((j) => { ofertas = (Array.isArray(j) ? j : []).slice(0, 200).map(limpiar).filter(Boolean); armar(); });
+const traer = (archivo, vacio) => fetch(archivo + '?v=' + Date.now(), {credentials: 'omit', cache: 'no-store'}).then((r) => r.ok ? r.json() : vacio).catch(() => vacio);
+// cupones que publicó hoy el canal oficial: duran un día, así que los de otra fecha no se muestran
+function armarCupones(c) {
+  const hoy = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);  // día argentino
+  if (!c || c.fecha !== hoy || !Array.isArray(c.cupones)) return;
+  const filas = c.cupones.slice(0, 6).map((x) => {
+    const codigo = /^[A-Z0-9]{4,24}$/.test(x && x.codigo) ? x.codigo : null, monto = num(x && x.monto, 1e8), minimo = num(x && x.minimo, 1e9), pct = num(x && x.pct, 99), tope = num(x && x.tope, 1e8);
+    if (!codigo || !(monto && minimo || pct)) return '';
+    return `<button type="button" class="cupon" data-codigo="${codigo}"><span><b>${monto ? pesos(monto) : pct + '%'} OFF</b><small>${monto ? 'En compras desde ' + pesos(minimo) : esc([texto(x.para, 60), minimo ? 'desde ' + pesos(minimo) : '', tope ? 'tope ' + pesos(tope) : ''].filter(Boolean).join(' · '))}</small></span><span class="cupon-codigo">${codigo}<i>Copiar</i></span></button>`;
+  }).join('');
+  if (!filas) return;
+  $('#cupones').innerHTML = `<p><b>Cupones de hoy</b> Copiá el código y usalo al pagar en Mercado Libre. Cupos limitados.</p><div class="cupones-fila">${filas}</div>`;
+  $('#cupones').hidden = false;
+  $('#cupones').addEventListener('click', async (e) => {
+    const b = e.target.closest('.cupon'); if (!b) return;
+    const i = $('i', b);
+    try { await navigator.clipboard.writeText(b.dataset.codigo); i.textContent = 'Copiado'; } catch { i.textContent = 'Anotalo'; }
+    setTimeout(() => { i.textContent = 'Copiar'; }, 2000);
+  });
+}
+Promise.all([traer('ofertas.json', []), traer('precios.json', {}), traer('cupones.json', null)]).then(([j, h, c]) => {
+  armarCupones(c);
+  PRECIOS = h && typeof h === 'object' && !Array.isArray(h) ? h : {};
+  ofertas = (Array.isArray(j) ? j : []).slice(0, 200).map(limpiar).filter(Boolean);
+  for (const o of ofertas) o.historial = historialDe(o.id);
+  armar();
+});
 
 // la página no se deja meter dentro de otra
 if (top !== self) { try { top.location = self.location; } catch (e) { document.body.innerHTML = ''; } }
