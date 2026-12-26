@@ -101,55 +101,68 @@
 "envio": null,
 "rubro": "tecnología",
 "link": "https://articulo.mercadolibre.com.ar/MLA-3958593266?matt_word=vueltoapp&matt_tool=26682108",
-"foto": "https://http2.mlstatic.com/D_NQ_NP_975258-MLA118555276157_102026-F.jpg",
+"foto": "https://http2.mlstatic.com/D_NQ_NP_816479-MLA92279564290_092025-F.jpg",
 "fotos": [
-"https://http2.mlstatic.com/D_NQ_NP_975258-MLA118555276157_102026-F.jpg"
+"https://http2.mlstatic.com/D_NQ_NP_816479-MLA92279564290_092025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_915674-MLA92687044807_092025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_831173-MLA92279564310_092025-F.jpg",
+"https://http2.mlstatic.com/D_NQ_NP_808220-MLA92280005496_092025-F.jpg"
 ],
-"datos": [
-"Memoria RAM: 6 GB",
-"Almacenamiento: 128 GB",
-"Pantalla: 11 pulgadas",
-"Batería: 15 horas de video",
-"Peso: 477 gramos"
-],
-"frase": "Potencia y versatilidad en un diseño compacto para acompañar todas tus actividades diarias.",
+"datos": [],
+"frase": null,
 "ficha": [
 [
-"Procesador",
-"Mediatek Dimensity 7300"
+"Marca",
+"Samsung"
 ],
 [
-"Sistema operativo",
-"Android 16"
-],
-[
-"Capacidad batería",
-"7040 mAh"
+"Tamaño de la pantalla",
+"8.7 \""
 ],
 [
 "Conectividad",
-"Wi-Fi"
+"Bluetooth"
 ],
 [
-"Cámara trasera",
-"1 unidad"
+"Cantidad de cámaras traseras",
+"1"
 ],
 [
-"Cámara frontal",
-"1 unidad"
+"Orígen del dato del paquete de fábrica",
+"CERTIFIED_MEASUREMENT"
 ],
 [
-"Expansión",
-"Lector micro-SD"
+"Cantidad de cámaras frontales",
+"1"
 ],
 [
-"Audio",
-"Entrada auriculares"
+"Versión de Bluetooth",
+"5.3"
+],
+[
+"Procesador gráfico",
+"Mediatek Helio G99 (6 nm)"
+],
+[
+"Procesadores",
+"Octa-Core"
+],
+[
+"Tipo de resolución del video",
+"1340 x 800"
+],
+[
+"Velocidad del procesador",
+"2.2 GHz"
+],
+[
+"Capacidad de la batería",
+"5100 mAh"
 ]
 ],
 "garantia": null,
-"incluye": "Cable USB-C, guía de inicio rápido y guía de usuario.",
-"ideal": "Actividades diarias y portabilidad.",
+"incluye": null,
+"ideal": null,
 "trailer": null,
 "fecha": "2026-12-25",
 "historial": []
