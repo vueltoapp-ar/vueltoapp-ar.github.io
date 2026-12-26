@@ -1093,7 +1093,7 @@ $('#q').addEventListener('input', () => {
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
 const traer = (archivo, vacio) => fetch(archivo + '?v=' + Date.now(), {credentials: 'omit', cache: 'no-store'}).then((r) => r.ok ? r.json() : vacio).catch(() => vacio);
-// ---------- cupones: los reparte el servicio, unos pocos por visitante; el resto se libera desde el canal de Telegram ----------
+// ---------- cupones: los reparte el servicio, unos pocos por visitante; quien está en el canal de Telegram corta unos más por día ----------
 const trazo = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICO_CUPON = {
   'Electrónica': '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -1106,6 +1106,7 @@ const ICO_CUPON = {
   'Juguetes': '<path d="M4 10h7v10H4zM13 10h7v10h-7zM8.5 3h7v7h-7z"/>',
   'Entretenimiento': '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>',
   otro: '<path d="M6 8h12l1 12H5zM9 8V7a3 3 0 0 1 6 0v1"/>',
+  tijera: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   candado: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 const PAGINA_CUPONES = innerWidth < 640 ? 6 : 9;
@@ -1118,44 +1119,92 @@ function limpiarCupon(c) {
   const pct = num(c.pct, 99), monto = num(c.monto, 1e8);
   if (!pct && !monto) return null;
   const fecha = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(f || '') ? f : null);
-  return {valor: pct ? pct + '%' : monto >= 1e4 && monto % 1000 === 0 ? `$${monto / 1000}` : pesos(monto), mil: !pct && monto >= 1e4 && monto % 1000 === 0, rubros: lista(c.rubros, 6, 24), nombre: texto(c.nombre, 60), tienda: texto(c.tienda, 60),
+  return {id: /^[a-f0-9]{16}$/.test(c.id) ? c.id : '', valor: pct ? pct + '%' : monto >= 1e4 && monto % 1000 === 0 ? `$${monto / 1000}` : pesos(monto), mil: !pct && monto >= 1e4 && monto % 1000 === 0, rubros: lista(c.rubros, 6, 24), nombre: texto(c.nombre, 60), tienda: texto(c.tienda, 60),
     minimo: num(c.minimo, 1e9), tope: pct ? num(c.tope, 1e8) : null, vence: fecha(c.vence), fecha: fecha(c.fecha), agotandose: c.agotandose === true,
     codigo: /^[A-Z0-9]{4,24}$/.test(c.codigo) ? c.codigo : null, conCodigo: !!c.codigo, link: urlSegura(c.link, /^listado\.mercadolibre\.com\.ar$/)};
 }
 const iconoCupon = (c) => trazo(ICO_CUPON[rubroCupon && c.rubros.includes(rubroCupon) ? rubroCupon : c.rubros[0]] || ICO_CUPON.otro);
 // el talón: cuanto más larga la cifra, más chica, para que siempre entre
 const talon = (c) => `<div class="cu-talon">${iconoCupon(c)}<b class="l${Math.min(c.valor.length, 7)}">${esc(c.valor)}</b><i>${c.mil ? 'mil off' : 'off'}</i></div>`;
-function ticket(c, i) {
+const color = (c) => 't' + (parseInt(c.id.slice(-2), 16) || 0) % 4;  // cada cupón conserva su color
+function ticket(c) {
   const urge = c.agotandose || c.vence === CUPONES.fecha;
   const plazo = c.agotandose ? 'Quedan pocos' : c.vence === CUPONES.fecha ? 'Vence hoy' : c.vence ? 'Hasta el ' + fechaCorta(c.vence) : c.fecha ? 'Visto el ' + fechaCorta(c.fecha) : '';
   const para = c.tienda ? 'En la tienda ' + c.tienda : c.nombre || (c.rubros[0] === 'Todo el sitio' ? 'En todo el sitio' : 'En productos seleccionados');
   const condiciones = [c.minimo ? 'Mínimo ' + pesos(c.minimo) : '', c.tope ? 'Tope ' + pesos(c.tope) : ''].filter(Boolean).join(' · ');
   const destino = c.link || (c.codigo ? null : CUPONES.todos);
   const ir = destino ? `<a class="cu-ir" href="${esc(destino)}" target="_blank" rel="noopener sponsored" aria-label="${esc(`${c.link ? 'Ver productos' : 'Usar en Mercado Libre'}: ${c.valor}${c.mil ? ' mil' : ''} off, ${para}`)}">${c.link ? 'Ver' : 'Usar'}<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a>` : '';
-  return `<article class="cupon t${i % 4}">${talon(c)}<div class="cu-papel"><h3>${esc(para)}</h3>${condiciones ? `<p>${condiciones}</p>` : ''}
+  return `<article class="cupon ${color(c)}" data-id="${c.id}">${talon(c)}<div class="cu-papel"><h3>${esc(para)}</h3>${condiciones ? `<p>${condiciones}</p>` : ''}
     ${c.codigo ? `<button type="button" class="cu-codigo" data-codigo="${c.codigo}" aria-label="Copiar el código ${c.codigo}">${c.codigo}</button>` : ''}<div class="cu-pie"><span${urge ? ' class="urge"' : ''}>${plazo}</span>${ir}</div></div></article>`;
 }
-const ticketCerrado = (c) => `<article class="cupon cerrado">${talon(c)}<div class="cu-papel"><h3>${esc(rubroCupon || c.rubros[0] || 'Varios')}</h3>${c.conCodigo ? '<p>Con código</p>' : ''}
-    <div class="cu-pie"><span>${trazo(ICO_CUPON.candado)}Se abre con el canal</span></div></div></article>`;
+const cortesHoy = () => (CUPONES.cortes ? CUPONES.cortes.hoy + CUPONES.cortes.extra : 0);
+function ticketCerrado(c) {
+  const puede = CUPONES.acceso ? cortesHoy() > 0 : !!CUPONES.bot, pie = puede ? 'Cortar y ver' : 'Disponible mañana';
+  const datos = [c.minimo ? 'Mínimo ' + pesos(c.minimo) : '', c.conCodigo ? 'Con código' : ''].filter(Boolean).join(' · ');
+  return `<article class="cupon cerrado" data-id="${c.id}">${talon(c)}<div class="cu-papel"><h3>${esc(rubroCupon || c.rubros[0] || 'Varios')}</h3>${datos ? `<p>${datos}</p>` : ''}
+    <div class="cu-pie"><button type="button" class="cu-cortar" data-cortar="${c.id}"${puede ? '' : ' disabled'} aria-label="${esc(`${pie}: ${c.valor}${c.mil ? ' mil' : ''} off en ${c.rubros[0] || 'varios'}`)}">${trazo(ICO_CUPON[puede ? 'tijera' : 'candado'])}${pie}</button></div></div></article>`;
+}
 function pintarCupones() {
   const de = (xs) => xs.filter((c) => !rubroCupon || c.rubros.includes(rubroCupon));
-  const abiertos = de(CUPONES.abiertos), cerrados = de(CUPONES.cerrados);
-  const visibles = abiertos.slice(0, verCupones), faltan = abiertos.length - visibles.length;
-  const muestra = faltan > 0 || CUPONES.acceso ? [] : cerrados.slice(0, 3 + (3 - visibles.length % 3) % 3);  // completa la fila y suma una
-  $('#cu-grilla').innerHTML = visibles.map(ticket).join('') + muestra.map(ticketCerrado).join('');
+  const todos = [...de(CUPONES.abiertos).map(ticket), ...de(CUPONES.cerrados).map(ticketCerrado)];
+  const faltan = todos.length - verCupones;
+  $('#cu-grilla').innerHTML = todos.slice(0, verCupones).join('');
   $$('#cu-rubros .chip').forEach((b) => { b.classList.toggle('activo', b.dataset.r === rubroCupon); b.setAttribute('aria-pressed', b.dataset.r === rubroCupon); });
-  const total = CUPONES.cerrados.length;
-  $('#cu-mas').innerHTML = (faltan > 0 ? `<button type="button" class="boton cu-ver" id="cu-ver">Ver ${faltan} más</button>` : '')
-    + (total && CUPONES.bot ? `<div class="cu-canal"><div><h3>Hay ${total} cupones más para vos.</h3><p>Sumate a nuestro canal de Telegram y se abren todos por 7 días. Es gratis y salís cuando quieras.</p></div>
-      <a class="boton tg" id="cu-liberar" href="https://t.me/${CUPONES.bot}?start=cupones-${PEDIDO}" target="_blank" rel="noopener"><svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tg"/></svg><span>Liberar los cupones</span></a></div>` : '');
+  $('#cu-mas').innerHTML = (faltan > 0 ? `<button type="button" class="boton cu-ver" id="cu-ver">Ver ${faltan} más</button>` : '') + pieCupones();
 }
+function pieCupones() {
+  if (!CUPONES.bot || !CUPONES.cerrados.length) return '';
+  if (!CUPONES.acceso) {
+    return `<div class="cu-canal"><div><h3>Elegí 3 cupones por día.</h3><p>Sumate a nuestro canal de Telegram y cortá los que quieras usar. Es gratis y salís cuando quieras.</p></div>
+      <a class="boton tg" id="cu-liberar" href="https://t.me/${CUPONES.bot}?start=cupones-${PEDIDO}" target="_blank" rel="noopener"><svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tg"/></svg><span>Sumarme y cortar</span></a></div>`;
+  }
+  const n = cortesHoy(), titulo = n > 1 ? `Te quedan ${n} cortes.` : n ? 'Te queda 1 corte.' : 'Ya usaste tus cortes de hoy.';
+  return `<div class="cu-canal"><div><h3>${titulo}</h3><p>${n ? '' : 'Mañana tenés 3 más. '}Por cada persona que invites y se sume al canal, ganás 3 cortes extra.</p></div>
+    <button type="button" class="boton tg" id="cu-invitar">Invitar a alguien</button></div>`;
+}
+// Cortar: el talón se desprende, y recién ahí aparece el cupón entero.
+async function cortar(boton) {
+  const pieza = boton.closest('.cupon'), id = boton.dataset.cortar;
+  if (pieza.classList.contains('cortando')) return;
+  pieza.classList.add('cortando');
+  const [r] = await Promise.all([
+    fetch(`${API}/cupones/cortar?id=${id}`, {method: 'POST', credentials: 'omit', headers: {'x-acceso': CUPONES.llave}}).catch(() => null),
+    new Promise((listo) => setTimeout(listo, QUIETO ? 0 : 520))]);
+  const d = r && r.ok ? await r.json().catch(() => null) : null, c = d && limpiarCupon(d.cupon);
+  if (!d) {
+    pieza.classList.remove('cortando');
+    if (r && (r.status === 401 || r.status === 404)) traerCupones(); else boton.lastChild.textContent = 'Probá de nuevo';
+    return;
+  }
+  CUPONES.cortes = leerCortes(d.cortes);
+  if (!c) { pintarCupones(); return; }
+  CUPONES.cerrados = CUPONES.cerrados.filter((x) => x.id !== id);
+  CUPONES.abiertos.unshift(c);
+  // el cupón abierto queda donde se cortó: la grilla se reordena recién cuando se vuelve a pintar
+  pieza.insertAdjacentHTML('afterend', ticket(c));
+  const nuevo = pieza.nextElementSibling;
+  pieza.replaceWith();
+  nuevo.classList.add('recien');
+  const foco = nuevo.querySelector('.cu-codigo,.cu-ir');
+  if (foco) foco.focus({preventScroll: true});
+  if (!cortesHoy()) $$('#cu-grilla .cu-cortar').forEach((b) => { b.disabled = true; b.innerHTML = trazo(ICO_CUPON.candado) + 'Disponible mañana'; });
+  const pie = $('#cu-mas .cu-canal');
+  if (pie) pie.outerHTML = pieCupones();
+}
+async function invitar(boton) {
+  const link = `https://t.me/${CUPONES.bot}?start=${CUPONES.invitar}`, dice = 'Cupones de Mercado Libre todos los días. Sumate al canal de Vuelto y elegí los tuyos:';
+  if (matchMedia('(pointer:coarse)').matches && navigator.share) { navigator.share({text: dice, url: link}).catch(() => {}); return; }
+  try { await navigator.clipboard.writeText(`${dice} ${link}`); boton.textContent = 'Link copiado'; } catch { return; }
+  setTimeout(() => { boton.textContent = 'Invitar a alguien'; }, 2200);
+}
+const leerCortes = (x) => (x && typeof x === 'object' ? {hoy: num(x.hoy, 99) || 0, extra: num(x.extra, 9999) || 0} : null);
 // Liberar: esta pantalla inventa un número al azar y se lo pasa al bot dentro del link. Cuando el bot confirma que la persona está en
 // el canal, la pantalla lo pregunta y se abre sola, aunque Telegram esté en otro aparato.
 const PEDIDO = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const consulta = {hasta: 0, reloj: 0};
 async function preguntarAcceso() {
   clearTimeout(consulta.reloj);
-  if (Date.now() > consulta.hasta) { $('#lib-estado').textContent = 'Se venció la espera. Cerrá y volvé a tocar «Liberar los cupones».'; return; }
+  if (Date.now() > consulta.hasta) { $('#lib-estado').textContent = 'Se venció la espera. Cerrá y volvé a tocar el botón.'; return; }
   if (!document.hidden) {
     const d = await fetch(`${API}/cupones/espera?n=${PEDIDO}`, {credentials: 'omit'}).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (d && ACCESO.test(d.acceso || '')) {
@@ -1201,7 +1250,8 @@ async function traerCupones(nuevo) {
   if (!d || !Array.isArray(d.abiertos) || !Array.isArray(d.cerrados)) return;
   if (t && d.acceso !== true) acceso.poner('');
   const leer = (xs) => xs.slice(0, 1000).map(limpiarCupon).filter(Boolean);
-  CUPONES = {fecha: texto(d.fecha, 10), acceso: d.acceso === true, abiertos: leer(d.abiertos), cerrados: leer(d.cerrados),
+  CUPONES = {fecha: texto(d.fecha, 10), acceso: d.acceso === true, llave: d.acceso === true ? t : '', cortes: leerCortes(d.cortes), invitar: /^inv-[a-f0-9]{12}$/.test(d.invitar || '') ? d.invitar : '',
+    abiertos: leer(d.abiertos), cerrados: leer(d.cerrados),
     todos: urlSegura(d.todos, HOSTS_LINK), bot: /^\w{5,32}$/.test(d.bot || '') ? d.bot : null};
   const todos = [...CUPONES.abiertos, ...CUPONES.cerrados];
   if (!CUPONES.abiertos.length) return;
@@ -1215,6 +1265,9 @@ async function traerCupones(nuevo) {
 }
 $('#cupones').addEventListener('click', async (e) => {
   if (e.target.closest('#cu-liberar')) { liberar(e); return; }
+  const corte = e.target.closest('[data-cortar]'), invita = e.target.closest('#cu-invitar');
+  if (corte) { if (CUPONES.acceso) cortar(corte); else $('#cu-liberar').click(); return; }
+  if (invita) { invitar(invita); return; }
   const chip = e.target.closest('.chip'), codigo = e.target.closest('[data-codigo]');
   if (chip) { rubroCupon = chip.dataset.r; verCupones = PAGINA_CUPONES; pintarCupones(); }
   else if (e.target.closest('#cu-ver')) { verCupones += PAGINA_CUPONES; pintarCupones(); }
