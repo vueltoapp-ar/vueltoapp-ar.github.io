@@ -644,3 +644,10 @@ button.ml-tarjeta{text-align:left;width:100%;cursor:pointer}
   .tienda{height:22px;font-size:10.5px;padding:0 8px}
   .tarjeta .img .tienda,.ml-tarjeta .img .tienda{left:8px;bottom:8px}
 }
+.describi{margin-top:12px;font-size:14px;color:var(--gris)}
+.describi button{color:var(--azul);font-weight:600;text-align:left}
+@media (hover:hover){.describi button:hover{text-decoration:underline;text-underline-offset:3px}}
+.ml-ia{background:var(--celeste);border-radius:14px;padding:10px 14px;font-size:14.5px;color:var(--tinta2);margin:-2px 0 12px;max-width:760px}
+.ml-ia[hidden]{display:none}
+.ml-ia b{color:var(--tinta);font-weight:650}
+.ml-ia button{color:var(--azul);font-weight:600;margin-left:6px}
