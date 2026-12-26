@@ -736,9 +736,19 @@ button.ml-tarjeta{text-align:left;width:100%;cursor:pointer}
 .cu-ir svg{width:17px;height:17px;transition:transform .3s var(--suave)}
 .cu-ir::after{content:"";position:absolute;inset:0}
 .cu-ir:focus-visible{outline:0}.cupon:has(.cu-ir:focus-visible){outline:2px solid var(--azul);outline-offset:4px}
-.cupon.cerrado{--c:#DCE3EC;--t:#6A7386;--p:#F3F5F9}
-.cerrado .cu-papel h3{color:var(--gris)}.cerrado .cu-papel p,.cerrado .cu-pie{color:var(--gris)}
-@media (hover:hover){.cupon:not(.cerrado):hover .cu-talon{transform:rotate(-3.5deg) translate(-4px,1px)}.cupon:hover .cu-ir svg{transform:translate(2px,-2px)}.cu-codigo:hover{background:#fff}}
+.cupon.cerrado{--c:#DCE3EC;--t:#4F5A70;--p:#F3F5F9}
+.cerrado .cu-papel h3{color:var(--tinta2)}.cerrado .cu-papel p{color:var(--gris)}
+.cu-cortar{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:680;color:var(--azul)}
+.cu-cortar svg{width:17px;height:17px;transition:transform .35s var(--suave)}
+.cu-cortar::after{content:"";position:absolute;inset:0}
+.cu-cortar:disabled{color:var(--gris);font-weight:500;cursor:default}
+.cu-cortar:focus-visible{outline:0}.cupon:has(.cu-cortar:focus-visible){outline:2px solid var(--azul);outline-offset:4px}
+.cupon.cortando .cu-talon{transform:rotate(-13deg) translate(-26px,14px);opacity:0;transition:transform .52s var(--suave),opacity .3s .22s}
+.cupon.cortando .cu-papel{opacity:.55;transition:opacity .4s}
+.cupon.recien .cu-talon{animation:cu-llega .5s var(--suave)}.cupon.recien .cu-papel>*{animation:cu-aparece .45s .12s var(--suave) both}
+@keyframes cu-llega{from{transform:translateX(-22px) rotate(-5deg);opacity:0}}
+@keyframes cu-aparece{from{opacity:0;transform:translateY(6px)}}
+@media (hover:hover){.cupon:not(.cortando):not(:has(:disabled)):hover .cu-talon{transform:rotate(-3.5deg) translate(-4px,1px)}.cupon:hover .cu-cortar:not(:disabled) svg{transform:rotate(-14deg)}.cupon:hover .cu-ir svg{transform:translate(2px,-2px)}.cu-codigo:hover{background:#fff}}
 
 /* liberar cupones desde la computadora */
 .lib{position:fixed;inset:0;margin:auto;width:min(720px,calc(100vw - 32px));padding:36px;border:0;border-radius:28px;background:#fff;color:var(--tinta);box-shadow:0 40px 90px rgba(11,18,32,.3)}
