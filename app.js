@@ -651,7 +651,10 @@ function pintarML(q, d) {
   actualML = d;
   const mostrado = texto(d.ia ? d.termino : q, 80);
   $('#ml-titulo').innerHTML = `«<span class="q">${esc(mostrado)}</span>» en Mercado Libre`;
-  $('#ml-ia').innerHTML = d.ia ? `<b>Entendimos:</b> ${esc(texto(d.ia.entendimos, 140) || `buscás ${mostrado}.`)} <button type="button" data-literal>Buscar «${esc(texto(q, 60))}» tal cual</button>` : '';
+  const alt = d.ia ? lista(d.ia.alternativas, 3, 40) : [];
+  $('#ml-ia').innerHTML = d.ia ? `<span><b>Entendimos:</b> ${esc(texto(d.ia.entendimos, 140) || `buscás ${mostrado}.`)}</span>
+    ${alt.length ? `<span class="ml-alt">También te puede servir: ${alt.map((a) => `<button type="button" class="chip" data-alt="${esc(a)}">${esc(a)}</button>`).join('')}</span>` : ''}
+    <button type="button" class="ml-literal" data-literal>Buscar «${esc(texto(q, 60))}» tal cual</button>` : '';
   $('#ml-ia').hidden = !d.ia;
   const todos = urlSegura(d.busqueda, /^listado\.mercadolibre\.com\.ar$/);
   $('#ml-todos').hidden = !todos; if (todos) $('#ml-todos').href = todos;
@@ -704,6 +707,8 @@ $('#ml-filtros').addEventListener('click', (e) => {
 });
 $('#ml-cuenta').addEventListener('click', (e) => { if (e.target.closest('[data-sinfiltros]') && actualML) { filtrosML = {}; pintarML(actualML.q, actualML); } });
 $('#ml-ia').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-alt]');
+  if (a) { $('#q').value = a.dataset.alt; filtrosML = {}; pintar(); buscarML(a.dataset.alt); return; }
   if (!e.target.closest('[data-literal]')) return;
   const q = $('#q').value.trim().slice(0, 80); literales.add(q); filtrosML = {}; pintar(); buscarML(q);
 });
@@ -835,7 +840,8 @@ if (innerWidth < 520) $('#q').placeholder = 'Buscá o describí lo que necesitá
 $('#q').addEventListener('input', () => {
   filtrosML = {}; pintar(); clearTimeout(tBusca);
   const q = $('#q').value.trim().slice(0, 80);
-  if (cacheML.has(claveML(q))) buscarML(q); else tBusca = setTimeout(() => buscarML($('#q').value), descriptiva(q) ? 700 : 350);
+  if (cacheML.has(claveML(q))) buscarML(q);
+  else { if (!filtradas().length) $('#ml-bloque').hidden = true; tBusca = setTimeout(() => buscarML($('#q').value), descriptiva(q) ? 700 : 350); }
 });
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
