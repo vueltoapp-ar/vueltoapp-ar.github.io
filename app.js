@@ -143,7 +143,13 @@ function tipear(palabras) {
     setTimeout(paso, espera);
   })();
 }
-const palabra = (t) => { const w = t.split(/\s+/); let r = ''; for (const x of w) { if ((r + ' ' + x).trim().length > 12) break; r = (r + ' ' + x).trim(); } return (r || w[0].slice(0, 12)).toLowerCase(); };
+// Fijas y genéricas: muestran que se puede buscar de todo. No salen de las ofertas, que traen marcas y nombres cortados.
+// Hasta 16 letras, para que entren en un celular. Cada visita las ve en otro orden, sin repetir hasta terminar la lista.
+const BUSCABLES = ['esa tablet', 'esas zapatillas', 'ese perfume', 'esa freidora', 'ese televisor', 'esa mochila', 'ese colchón', 'esa bici', 'ese taladro',
+  'esa cafetera', 'esos auriculares', 'esa silla', 'ese celular', 'esa campera', 'ese termo', 'esa notebook', 'esa pelota', 'ese ventilador', 'esa valija',
+  'ese reloj', 'esa consola', 'ese juguete', 'esa lámpara', 'ese sillón', 'esa carpa', 'ese parlante', 'esa heladera', 'ese libro', 'esa parrilla',
+  'ese monitor', 'esa licuadora', 'ese acolchado', 'esa cámara', 'esos anteojos', 'esa impresora', 'ese cochecito'];
+function mezclar(xs) { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // ---------- búsqueda tolerante (sin tildes, palabras parciales y sinónimos comunes) ----------
 const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1056,8 +1062,6 @@ function armar() {
   const rubros = [...new Set(ofertas.map((o) => o.rubro).filter(Boolean))];
   $('#chips').insertAdjacentHTML('beforeend', rubros.map((r) => `<button class="chip" data-r="${esc(r)}">${esc(nombreRubro(r))}</button>`).join(''));
   $('#chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) elegirRubro(b.dataset.r); });
-  const reales = [...new Set(ofertas.slice(0, 6).map((o) => palabra(corto(o))))];
-  tipear(reales.length ? reales : ['esa tablet', 'ese perfume', 'esa freidora']);
   $('#sugerencias').innerHTML = rubros.slice(0, 4).map((r) => `<button type="button" data-r="${esc(r)}">${esc(nombreRubro(r))}</button>`).join('');
   $('#sugerencias').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; elegirRubro(b.dataset.r); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
   atajo();
@@ -1125,10 +1129,10 @@ function tarjetaCupon(c) {
   const condiciones = [c.minimo ? 'Compra mínima ' + pesos(c.minimo) : '', c.tope ? 'Tope de ' + pesos(c.tope) : ''].filter(Boolean);
   const destino = c.link || (c.codigo ? null : CUPONES.todos);
   const ir = destino ? `<a class="cu-ir" href="${esc(destino)}" target="_blank" rel="noopener sponsored">${c.link ? 'Ver productos' : 'Ver en Mercado Libre'}</a>` : '';
-  return `<article class="cu">${iconoCupon(c)}<div class="cu-datos"><h3>${esc(c.valor)} OFF</h3><p>${esc(para)}</p>${condiciones.map((x) => `<small>${esc(x)}</small>`).join('')}${c.codigo ? `<button type="button" class="cu-codigo" data-codigo="${c.codigo}" aria-label="Copiar el código ${c.codigo}">${c.codigo}</button>` : ''}</div>
+  return `<article class="cupon">${iconoCupon(c)}<div class="cu-datos"><h3>${esc(c.valor)} OFF</h3><p>${esc(para)}</p>${condiciones.map((x) => `<small>${esc(x)}</small>`).join('')}${c.codigo ? `<button type="button" class="cu-codigo" data-codigo="${c.codigo}" aria-label="Copiar el código ${c.codigo}">${c.codigo}</button>` : ''}</div>
     <div class="cu-pie"><span>${plazo}</span>${ir || (c.codigo ? `<button type="button" class="cu-ir" data-codigo="${c.codigo}">Copiar código</button>` : '')}</div></article>`;
 }
-const tarjetaCerrada = (c) => `<article class="cu cerrado">${iconoCupon(c)}<div class="cu-datos"><h3>${esc(c.valor)} OFF</h3><p>${esc(rubroCupon || c.rubros[0] || 'Varios')}</p>${c.conCodigo ? '<small>Con código</small>' : ''}</div>
+const tarjetaCerrada = (c) => `<article class="cupon cerrado">${iconoCupon(c)}<div class="cu-datos"><h3>${esc(c.valor)} OFF</h3><p>${esc(rubroCupon || c.rubros[0] || 'Varios')}</p>${c.conCodigo ? '<small>Con código</small>' : ''}</div>
     <div class="cu-pie"><span>${trazo(ICO_CUPON.candado)}Se libera en el canal</span></div></article>`;
 function pintarCupones() {
   const de = (xs) => xs.filter((c) => !rubroCupon || c.rubros.includes(rubroCupon));
@@ -1175,6 +1179,7 @@ $('#cupones').addEventListener('click', async (e) => {
     setTimeout(() => { codigo.textContent = codigo.dataset.antes; }, 1800);
   }
 });
+tipear(mezclar(BUSCABLES));
 traerCupones();
 Promise.all([traer('ofertas.json', []), traer('precios.json', {})]).then(([j, h]) => {
   PRECIOS = h && typeof h === 'object' && !Array.isArray(h) ? h : {};
