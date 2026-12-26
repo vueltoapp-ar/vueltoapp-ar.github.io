@@ -676,3 +676,11 @@ button.ml-tarjeta{text-align:left;width:100%;cursor:pointer}
 .d-envio button{height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--azul);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .d-envio #envio-res{margin-top:12px}
 .d-envio p{margin-top:10px;font-size:12.5px;color:var(--gris)}
+
+/* ofertas del día de Mercado Libre, por rubro */
+.rubros-ml{margin:34px 0 0;padding:22px;border-radius:20px;background:var(--celeste)}
+.rubros-ml h3{font-size:19px;font-weight:650;color:var(--tinta)}
+.rubros-ml p{margin:6px 0 14px;font-size:14px;line-height:1.5;color:var(--gris)}
+.rubros-lista{display:flex;flex-wrap:wrap;gap:8px}
+.rubros-lista a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:#fff;color:var(--tinta);font-size:14.5px;font-weight:550;text-decoration:none}
+.rubros-lista a:hover,.rubros-lista a:focus-visible,.rubros-lista .todas{color:var(--azul)}
