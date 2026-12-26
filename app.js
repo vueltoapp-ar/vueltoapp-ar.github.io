@@ -11,7 +11,7 @@ document.documentElement.classList.remove('sinjs');
 (function aparecer() {
   const grupos = [
     ['.portada-texto > *', .08], ['.escena', 0], ['.cinta-dato, .cinta-banda', .1], ['#ofertas .encabezado, #filtros, #carrusel, #paginas', .08],
-    ['#como .encabezado', 0], ['#pasos li', .08], ['.vitrina', .1], ['.apoyo-caja', 0], ['.canal', 0], ['.pie-grilla > *', .07], ['.pie-base, .pie-palabra', .1],
+    ['.rubros-ml, .cupones .encabezado', 0], ['#como .encabezado', 0], ['#pasos li', .08], ['.vitrina', .1], ['.apoyo-caja', 0], ['.canal', 0], ['.pie-grilla > *', .07], ['.pie-base, .pie-palabra', .1],
   ];
   const obs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visto'); obs.unobserve(e.target); } }), {threshold: .1, rootMargin: '0px 0px -6% 0px'});
   grupos.forEach(([sel, paso]) => $$(sel).forEach((el, i) => { el.classList.add('aparece'); el.style.setProperty('--d', (i * paso).toFixed(2) + 's'); obs.observe(el); }));
@@ -1089,33 +1089,94 @@ $('#q').addEventListener('input', () => {
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
 const traer = (archivo, vacio) => fetch(archivo + '?v=' + Date.now(), {credentials: 'omit', cache: 'no-store'}).then((r) => r.ok ? r.json() : vacio).catch(() => vacio);
-// cupones del canal oficial: hasta su fecha de fin o, si no la dice, 5 días y avisando cuándo se publicó
-function armarCupones(c) {
-  const hoy = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);  // día argentino
-  const limite = new Date(Date.parse(hoy) - 5 * 864e5).toISOString().slice(0, 10), esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f || '');
-  if (!c || !Array.isArray(c.cupones)) return;
-  const filas = c.cupones.slice(0, 6).map((x) => {
-    if (!x || !esFecha(x.fecha) || (esFecha(x.vence) ? x.vence < hoy : x.fecha < limite)) return '';
-    const plazo = x.vence === hoy ? 'Solo por hoy' : esFecha(x.vence) ? 'Hasta el ' + fechaCorta(x.vence) : `Publicado el ${fechaCorta(x.fecha)}, sin fecha de fin`;
-    const productos = urlSegura(x.link, /^listado\.mercadolibre\.com\.ar$/);
-    const codigo = /^[A-Z0-9]{4,24}$/.test(x && x.codigo) ? x.codigo : null, monto = num(x && x.monto, 1e8), minimo = num(x && x.minimo, 1e9), pct = num(x && x.pct, 99), tope = num(x && x.tope, 1e8);
-    if (!codigo || !(monto && minimo || pct)) return '';
-    return `<div class="cupon-caja"><button type="button" class="cupon" data-codigo="${codigo}"><span><b>${monto ? pesos(monto) : pct + '%'} OFF</b><small>${monto ? 'En compras desde ' + pesos(minimo) : esc([texto(x.para, 60), minimo ? 'desde ' + pesos(minimo) : '', tope ? 'tope ' + pesos(tope) : ''].filter(Boolean).join(' · '))}</small><small>${plazo}</small></span><span class="cupon-codigo">${codigo}<i>Copiar</i></span></button>${productos ? `<a class="cupon-link" href="${esc(productos)}" target="_blank" rel="noopener sponsored">Ver productos con este cupón</a>` : ''}</div>`;
-  }).join('');
-  if (!filas) return;
-  $('#cupones').innerHTML = `<p><b>Cupones de Mercado Libre</b> Copiá el código y usalo al pagar. Cupos limitados.</p><div class="cupones-fila">${filas}</div>`;
-  const todos = urlSegura(c.todos, HOSTS_LINK);
-  if (todos) $('#cupones').insertAdjacentHTML('beforeend', `<a class="cupon-link" href="${esc(todos)}" target="_blank" rel="noopener sponsored">Ver todos los cupones en Mercado Libre</a>`);
-  $('#cupones').hidden = false;
-  $('#cupones').addEventListener('click', async (e) => {
-    const b = e.target.closest('.cupon'); if (!b) return;
-    const i = $('i', b);
-    try { await navigator.clipboard.writeText(b.dataset.codigo); i.textContent = 'Copiado'; } catch { i.textContent = 'Anotalo'; }
-    setTimeout(() => { i.textContent = 'Copiar'; }, 2000);
-  });
+// ---------- cupones: los reparte el servicio, unos pocos por visitante; el resto se libera desde el canal de Telegram ----------
+const trazo = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO_CUPON = {
+  'Electrónica': '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  'Hogar': '<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 18v2M18 18v2"/>',
+  'Belleza': '<path d="M9 11h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM10 11V8h4v3M12 8V4h4"/>',
+  'Moda': '<path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+  'Deportes': '<path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10"/>',
+  'Alimentos': '<path d="M3 4h2l2.4 11h10.2L20 8H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="16" cy="19" r="1.4"/>',
+  'Vehículos': '<path d="M4 16v-3l2-6h12l2 6v3zM4 13h16"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>',
+  'Juguetes': '<path d="M4 10h7v10H4zM13 10h7v10h-7zM8.5 3h7v7h-7z"/>',
+  'Entretenimiento': '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>',
+  otro: '<path d="M6 8h12l1 12H5zM9 8V7a3 3 0 0 1 6 0v1"/>',
+  candado: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+};
+const PAGINA_CUPONES = innerWidth < 600 ? 6 : 9;
+let CUPONES = null, rubroCupon = '', verCupones = PAGINA_CUPONES;
+const ACCESO = /^\d{10}\.[a-f0-9]{12}\.[a-f0-9]{40}$/;
+const acceso = {leer() { try { const t = localStorage.getItem('acceso') || ''; return ACCESO.test(t) ? t : ''; } catch { return ''; } },
+  poner(t) { try { t ? localStorage.setItem('acceso', t) : localStorage.removeItem('acceso'); } catch { /* sin almacenamiento: vale por esta visita */ } }};
+function limpiarCupon(c) {
+  if (!c || typeof c !== 'object') return null;
+  const pct = num(c.pct, 99), monto = num(c.monto, 1e8);
+  if (!pct && !monto) return null;
+  const fecha = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(f || '') ? f : null);
+  return {valor: pct ? pct + '%' : pesos(monto), rubros: lista(c.rubros, 6, 24), nombre: texto(c.nombre, 60), tienda: texto(c.tienda, 60),
+    minimo: num(c.minimo, 1e9), tope: pct ? num(c.tope, 1e8) : null, vence: fecha(c.vence), fecha: fecha(c.fecha), agotandose: c.agotandose === true,
+    codigo: /^[A-Z0-9]{4,24}$/.test(c.codigo) ? c.codigo : null, conCodigo: !!c.codigo, link: urlSegura(c.link, /^listado\.mercadolibre\.com\.ar$/)};
 }
-Promise.all([traer('ofertas.json', []), traer('precios.json', {}), traer('cupones.json', null)]).then(([j, h, c]) => {
-  armarCupones(c);
+const iconoCupon = (c) => `<span class="cu-ico">${trazo(ICO_CUPON[rubroCupon && c.rubros.includes(rubroCupon) ? rubroCupon : c.rubros[0]] || ICO_CUPON.otro)}</span>`;
+function tarjetaCupon(c) {
+  const plazo = c.agotandose ? '<b>Quedan pocos</b>' : c.vence === CUPONES.fecha ? '<b>Vence hoy</b>' : c.vence ? 'Vence el ' + fechaCorta(c.vence) : c.fecha ? 'Visto el ' + fechaCorta(c.fecha) : '';
+  const para = c.tienda ? 'En productos de ' + c.tienda : c.nombre || (c.rubros[0] === 'Todo el sitio' ? 'En todo el sitio' : 'En productos seleccionados');
+  const condiciones = [c.minimo ? 'Compra mínima ' + pesos(c.minimo) : '', c.tope ? 'Tope de ' + pesos(c.tope) : ''].filter(Boolean);
+  const destino = c.link || (c.codigo ? null : CUPONES.todos);
+  const ir = destino ? `<a class="cu-ir" href="${esc(destino)}" target="_blank" rel="noopener sponsored">${c.link ? 'Ver productos' : 'Ver en Mercado Libre'}</a>` : '';
+  return `<article class="cu">${iconoCupon(c)}<div class="cu-datos"><h3>${esc(c.valor)} OFF</h3><p>${esc(para)}</p>${condiciones.map((x) => `<small>${esc(x)}</small>`).join('')}${c.codigo ? `<button type="button" class="cu-codigo" data-codigo="${c.codigo}" aria-label="Copiar el código ${c.codigo}">${c.codigo}</button>` : ''}</div>
+    <div class="cu-pie"><span>${plazo}</span>${ir || (c.codigo ? `<button type="button" class="cu-ir" data-codigo="${c.codigo}">Copiar código</button>` : '')}</div></article>`;
+}
+const tarjetaCerrada = (c) => `<article class="cu cerrado">${iconoCupon(c)}<div class="cu-datos"><h3>${esc(c.valor)} OFF</h3><p>${esc(rubroCupon || c.rubros[0] || 'Varios')}</p>${c.conCodigo ? '<small>Con código</small>' : ''}</div>
+    <div class="cu-pie"><span>${trazo(ICO_CUPON.candado)}Se libera en el canal</span></div></article>`;
+function pintarCupones() {
+  const de = (xs) => xs.filter((c) => !rubroCupon || c.rubros.includes(rubroCupon));
+  const abiertos = de(CUPONES.abiertos), cerrados = de(CUPONES.cerrados);
+  const visibles = abiertos.slice(0, verCupones), faltan = abiertos.length - visibles.length;
+  const muestra = faltan > 0 || CUPONES.acceso ? [] : cerrados.slice(0, 3 + (3 - visibles.length % 3) % 3);  // completa la fila y suma una
+  $('#cu-grilla').innerHTML = visibles.map(tarjetaCupon).join('') + muestra.map(tarjetaCerrada).join('');
+  $$('#cu-rubros .chip').forEach((b) => { b.classList.toggle('activo', b.dataset.r === rubroCupon); b.setAttribute('aria-pressed', b.dataset.r === rubroCupon); });
+  const total = CUPONES.cerrados.length;
+  $('#cu-mas').innerHTML = (faltan > 0 ? `<button type="button" class="boton cu-ver" id="cu-ver">Ver ${faltan} más</button>` : '')
+    + (total && CUPONES.bot ? `<div class="cu-canal"><div><h3>Hay ${total} cupones más para vos.</h3><p>Son para quienes están en nuestro canal de Telegram. Tocás el botón, el bot comprueba que te sumaste y te abre todos por 7 días. Es gratis.</p></div>
+      <a class="boton tg" href="https://t.me/${CUPONES.bot}?start=cupones" target="_blank" rel="noopener"><svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tg"/></svg><span>Liberar los cupones</span></a></div>` : '');
+}
+async function traerCupones() {
+  const m = /^#acceso=(.+)$/.exec(location.hash);
+  let t = acceso.leer();
+  if (m) {  // viene del bot: se guarda y sale de la dirección, para que no se comparta sin querer
+    if (ACCESO.test(m[1])) { t = m[1]; acceso.poner(t); }
+    history.replaceState(null, '', location.pathname + '#cupones');
+  }
+  const d = await fetch(API + '/cupones', {credentials: 'omit', headers: t ? {'x-acceso': t} : {}}).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d || !Array.isArray(d.abiertos) || !Array.isArray(d.cerrados)) return;
+  if (t && d.acceso !== true) acceso.poner('');
+  const leer = (xs) => xs.slice(0, 1000).map(limpiarCupon).filter(Boolean);
+  CUPONES = {fecha: texto(d.fecha, 10), acceso: d.acceso === true, abiertos: leer(d.abiertos), cerrados: leer(d.cerrados),
+    todos: urlSegura(d.todos, HOSTS_LINK), bot: /^\w{5,32}$/.test(d.bot || '') ? d.bot : null};
+  const todos = [...CUPONES.abiertos, ...CUPONES.cerrados];
+  if (!CUPONES.abiertos.length) return;
+  const cuenta = new Map();
+  for (const c of todos) for (const r of c.rubros) if (r !== 'Todo el sitio') cuenta.set(r, (cuenta.get(r) || 0) + 1);
+  const orden = [...cuenta].sort((a, b) => (a[0] === 'Otros') - (b[0] === 'Otros') || b[1] - a[1]);
+  $('#cu-rubros').innerHTML = [['', todos.length], ...orden].map(([r, n]) => `<button type="button" class="chip" data-r="${esc(r)}">${esc(r || 'Todos')}<small>${n}</small></button>`).join('');
+  pintarCupones();
+  $('#cupones').hidden = false; $('#nav-cupones').hidden = false;
+  if (location.hash === '#cupones') $('#cupones').scrollIntoView();
+}
+$('#cupones').addEventListener('click', async (e) => {
+  const chip = e.target.closest('.chip'), codigo = e.target.closest('[data-codigo]');
+  if (chip) { rubroCupon = chip.dataset.r; verCupones = PAGINA_CUPONES; pintarCupones(); }
+  else if (e.target.closest('#cu-ver')) { verCupones += PAGINA_CUPONES; pintarCupones(); }
+  else if (codigo) {
+    try { await navigator.clipboard.writeText(codigo.dataset.codigo); } catch { return; }
+    codigo.dataset.antes ||= codigo.textContent; codigo.textContent = 'Copiado';
+    setTimeout(() => { codigo.textContent = codigo.dataset.antes; }, 1800);
+  }
+});
+traerCupones();
+Promise.all([traer('ofertas.json', []), traer('precios.json', {})]).then(([j, h]) => {
   PRECIOS = h && typeof h === 'object' && !Array.isArray(h) ? h : {};
   ofertas = (Array.isArray(j) ? j : []).slice(0, 200).map(limpiar).filter(Boolean);
   for (const o of ofertas) o.historial = historialDe(o.id);
