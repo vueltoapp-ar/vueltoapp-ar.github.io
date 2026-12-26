@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#6F93C4">
 <link rel="icon" href="favicon.png">
 <link rel="preload" href="fuentes/geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=234024e2">
+<link rel="stylesheet" href="estilo.css?v=bdf90204">
 </head>
 <body>
 
@@ -22,6 +22,7 @@
     <div class="barra-izq"><a class="logo" href="#" aria-label="Vuelto, inicio"><img class="m" src="marca.png" alt=""><img class="p" src="palabra.png" alt="vuelto"></a></div>
     <nav aria-label="Principal">
       <a class="opc" href="#ofertas">Ofertas</a>
+      <a class="opc" href="#cupones" id="nav-cupones" hidden>Cupones</a>
       <a class="opc" href="#como">Cómo funciona</a>
       <a class="boton tg" href="https://t.me/vueltoapp_ar" target="_blank" rel="noopener">
         <svg class="ico-tg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tg"/></svg>
@@ -83,7 +84,6 @@
         <h2>Ofertas de hoy. <span>Elegidas una por una.</span></h2>
         <p>Tocá una oferta para ver todo el detalle: fotos, precio, cuotas y envío.</p>
       </div>
-      <div class="cupones" id="cupones" aria-label="Cupones de Mercado Libre" hidden></div>
       <div class="filtros" id="filtros" role="toolbar" aria-label="Filtrar ofertas">
         <div class="chips" id="chips"><button class="chip activo" data-r="">Todo</button></div>
         <div class="filtros-der">
@@ -114,22 +114,36 @@
         <div class="ml-grilla" id="ml-grilla"></div>
       </div>
       <div class="rubros-ml" id="rubros-ml">
-        <h3>Más ofertas del día en Mercado Libre</h3>
-        <p>Entrá directo a los descuentos de cada rubro. Los elige y actualiza Mercado Libre. Link de afiliado.</p>
-        <div class="rubros-lista">
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1051&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Celulares</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1648&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Computación</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1000&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Tele y audio</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA5726&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Electrodomésticos</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1574&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Hogar y jardín</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA407134&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Herramientas</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1276&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Deportes</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1246&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Belleza</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1430&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Ropa</a>
-          <a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1132&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Juguetes</a>
-          <a class="todas" href="https://www.mercadolibre.com.ar/ofertas?matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Ver todas</a>
+        <div class="rubros-texto">
+          <h3>¿Buscás algo más? <span>Mirá todo lo que está en oferta.</span></h3>
+          <p>Estos descuentos los elige Mercado Libre y cambian todos los días. Link de afiliado.</p>
+          <a class="boton rubros-todas" href="https://www.mercadolibre.com.ar/ofertas?matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Ver todas las ofertas</a>
         </div>
+        <ul class="rubros-lista">
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1051&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Celulares<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1648&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Computación<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1000&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Tele y audio<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA5726&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Electrodomésticos<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1574&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Hogar y jardín<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA407134&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Herramientas<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1276&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Deportes<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1246&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Belleza<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1430&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Ropa<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+          <li><a href="https://www.mercadolibre.com.ar/ofertas?category=MLA1132&amp;matt_word=vueltoapp&amp;matt_tool=26682108" target="_blank" rel="sponsored noopener">Juguetes<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+        </ul>
       </div>
+    </div>
+  </section>
+
+  <section id="cupones" class="cupones" hidden>
+    <div class="envoltura">
+      <div class="encabezado">
+        <h2>Cupones de Mercado Libre. <span>Para pagar todavía menos.</span></h2>
+        <p>Buscás el cupón en Mercado Libre, lo activás y el descuento se aplica al pagar. Los cupos son limitados.</p>
+      </div>
+      <div class="cu-rubros" id="cu-rubros" role="toolbar" aria-label="Filtrar cupones por rubro"></div>
+      <div class="cu-grilla" id="cu-grilla" aria-live="polite"></div>
+      <div class="cu-mas" id="cu-mas"></div>
     </div>
   </section>
 
@@ -232,9 +246,10 @@
 </div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8"/></symbol>
   <symbol id="i-tg" viewBox="0 0 24 24"><path fill="currentColor" d="M21.94 4.66 18.9 19.01c-.23 1.01-.83 1.26-1.68.79l-4.63-3.41-2.23 2.15c-.25.25-.45.45-.93.45l.33-4.71 8.57-7.74c.37-.33-.08-.52-.58-.19L7.17 13.03l-4.56-1.43c-.99-.31-1.01-.99.21-1.47l17.82-6.87c.82-.3 1.55.2 1.3 1.4z"/></symbol>
 </svg>
 
-<script src="app.js?v=8c73cf6a" defer></script>
+<script src="app.js?v=01b87d42" defer></script>
 </body>
 </html>
