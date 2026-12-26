@@ -713,27 +713,46 @@ button.ml-tarjeta{text-align:left;width:100%;cursor:pointer}
 .cu-rubros .chip{padding:0 12px}
 .cu-rubros .chip small{margin-left:7px;font-size:12px;font-weight:500;color:var(--gris);font-variant-numeric:tabular-nums}
 .cu-rubros .chip.activo small{color:rgba(255,255,255,.7)}
-.cu-grilla{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.cupon{--pie:58px;position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:1fr var(--pie);column-gap:16px;padding:22px 22px 0;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 1px var(--linea),0 1px 2px rgba(11,18,32,.04);transition:box-shadow .3s}
-.cupon::before,.cupon::after{content:"";position:absolute;bottom:calc(var(--pie) - 9px);width:18px;height:18px;border-radius:50%;background:var(--blanco);box-shadow:inset 0 0 0 1px var(--linea)}
-.cupon::before{left:-9px;clip-path:inset(0 0 0 9px)}.cupon::after{right:-9px;clip-path:inset(0 9px 0 0)}
-.cu-ico{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--celeste);color:var(--azul)}
-.cu-ico svg{width:23px;height:23px}
-.cu-datos{min-width:0;padding-bottom:18px}
-.cupon h3{font-size:24px;letter-spacing:-.035em;line-height:1.1;font-variant-numeric:tabular-nums}
-.cupon p{margin:5px 0 6px;font-size:15px;font-weight:500;line-height:1.35;color:var(--tinta2);overflow-wrap:anywhere}
-.cupon small{display:block;font-size:13.5px;line-height:1.5;color:var(--gris);font-variant-numeric:tabular-nums}
-.cu-pie{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0;border-top:1.5px dashed var(--celeste2);font-size:13.5px;color:var(--gris)}
-.cu-pie span{display:flex;align-items:center;gap:7px;margin-right:auto}
-.cu-pie span svg{width:16px;height:16px}
-.cu-pie b{font-weight:600;color:var(--azul)}
-.cu-ir,.cu-codigo{flex:none;display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;transition:background .2s}
-.cu-ir{background:var(--azul);color:#fff}
-.cu-codigo{margin-top:8px;height:32px;padding:0 12px;color:var(--azul);background:var(--celeste);font-size:12.5px;letter-spacing:.01em}
-.cupon.cerrado{background:var(--fondo);box-shadow:inset 0 0 0 1px var(--linea)}
-.cupon.cerrado .cu-ico{background:#fff;color:var(--gris2)}
-.cupon.cerrado h3{color:var(--gris)}.cupon.cerrado p{color:var(--gris);font-weight:400}
-@media (hover:hover){.cupon:not(.cerrado):hover{box-shadow:inset 0 0 0 1px var(--linea),var(--sombra)}.cu-ir:hover{background:var(--azul2)}.cu-codigo:hover{background:var(--celeste2)}}
+.cu-grilla{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+/* ticket: talón a color y papel, cada uno con su borde troquelado; al pasar el mouse el talón empieza a cortarse */
+.cupon{--c:#2B5592;--t:#fff;--p:#EAF0F8;position:relative;display:grid;grid-template-columns:128px minmax(0,1fr);min-height:124px;transition:transform .35s var(--suave)}
+.cupon.t1{--c:#0F1E3D}.cupon.t2{--c:#BCD3F0;--t:#0F1E3D}.cupon.t3{--c:#4C73AE}
+.cu-talon,.cu-papel{--fuera:radial-gradient(circle 5px at var(--x) 50%,#0000 96%,#000);--corte:radial-gradient(circle 2px at var(--y) 50%,#0000 92%,#000);
+  -webkit-mask:var(--fuera) var(--x) 0/51% 15.5px,var(--corte) var(--y) 0/51% 7.75px;mask:var(--fuera) var(--x) 0/51% 15.5px,var(--corte) var(--y) 0/51% 7.75px;-webkit-mask-repeat:no-repeat round;mask-repeat:no-repeat round}
+.cu-talon{--x:0%;--y:100%;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--c);color:var(--t);transform-origin:100% 100%;transition:transform .35s var(--suave)}
+.cu-talon svg{position:absolute;right:-20px;bottom:-22px;width:96px;height:96px;opacity:.13;stroke-width:1.2}
+.cu-talon b{position:relative;font-size:48px;font-weight:720;line-height:.88;letter-spacing:-.065em;font-variant-numeric:tabular-nums}
+.cu-talon .l4{font-size:42px}.cu-talon .l5,.cu-talon .l6{font-size:33px}.cu-talon .l7{font-size:29px}
+.cu-talon i{position:relative;margin:9px -.2em 0 0;font-style:normal;font-size:12.5px;font-weight:650;letter-spacing:.2em;line-height:1;text-transform:uppercase}
+.cu-papel{--x:100%;--y:0%;display:flex;flex-direction:column;min-width:0;padding:15px 22px 13px 20px;background:var(--p)}
+.cu-papel h3{font-size:16.5px;font-weight:620;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.cu-papel p{margin-top:4px;font-size:13px;line-height:1.35;color:var(--tinta2);font-variant-numeric:tabular-nums}
+.cu-codigo{position:relative;z-index:1;align-self:flex-start;margin-top:7px;padding:3px 9px;border:1.5px dashed var(--azul);font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--azul);transition:background .2s}
+.cu-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:8px;font-size:13px;line-height:1.3;color:var(--tinta2)}
+.cu-pie span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cu-pie span svg{width:15px;height:15px}
+.cu-pie .urge{font-weight:650;color:var(--tinta)}
+.cu-ir{display:inline-flex;align-items:center;gap:3px;font-size:14px;font-weight:680;color:var(--azul);white-space:nowrap}
+.cu-ir svg{width:17px;height:17px;transition:transform .3s var(--suave)}
+.cu-ir::after{content:"";position:absolute;inset:0}
+.cu-ir:focus-visible{outline:0}.cupon:has(.cu-ir:focus-visible){outline:2px solid var(--azul);outline-offset:4px}
+.cupon.cerrado{--c:#DCE3EC;--t:#6A7386;--p:#F3F5F9}
+.cerrado .cu-papel h3{color:var(--gris)}.cerrado .cu-papel p,.cerrado .cu-pie{color:var(--gris)}
+@media (hover:hover){.cupon:not(.cerrado):hover .cu-talon{transform:rotate(-3.5deg) translate(-4px,1px)}.cupon:hover .cu-ir svg{transform:translate(2px,-2px)}.cu-codigo:hover{background:#fff}}
+
+/* liberar cupones desde la computadora */
+.lib{position:fixed;inset:0;margin:auto;width:min(720px,calc(100vw - 32px));padding:36px;border:0;border-radius:28px;background:#fff;color:var(--tinta);box-shadow:0 40px 90px rgba(11,18,32,.3)}
+.lib[open]{display:grid;grid-template-columns:230px minmax(0,1fr);gap:36px;align-items:center}
+.lib::backdrop{background:rgba(11,18,32,.5)}
+.lib-qr{aspect-ratio:1;padding:12px;border-radius:18px;background:var(--celeste);color:var(--tinta)}
+.lib-qr svg{display:block;width:100%;height:100%;background:#fff;border-radius:8px}
+.lib h3{font-size:28px}
+.lib ol{margin:16px 0 0 20px;color:var(--tinta2);font-size:15.5px}.lib li{margin-top:7px;padding-left:4px}
+.lib-otras{margin-top:18px;font-size:14.5px;color:var(--gris)}.lib-otras a{color:var(--azul);font-weight:600}
+.lib-estado{margin-top:10px;font-size:14.5px;font-weight:600}
+.lib-cerrar{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--fondo)}
+.lib-cerrar svg{width:18px;height:18px}
+@media (max-width:640px){.lib[open]{grid-template-columns:minmax(0,1fr);gap:20px;padding:28px 22px}.lib-qr{width:200px;margin:auto}}
 .cu-mas{margin-top:26px;text-align:center}
 .cu-mas:empty{display:none}
 .cu-ver{box-shadow:inset 0 0 0 1px var(--linea);background:#fff}
@@ -753,7 +772,12 @@ button.ml-tarjeta{text-align:left;width:100%;cursor:pointer}
 }
 @media (max-width:640px){
   .cu-grilla{grid-template-columns:minmax(0,1fr)}
-  .cupon{--pie:54px;padding:18px 18px 0;column-gap:14px}.cu-datos{padding-bottom:14px}
   .cu-canal .boton{width:100%}
+}
+@media (max-width:374px){
+  .cupon{grid-template-columns:100px minmax(0,1fr)}
+  .cu-talon b{font-size:40px}.cu-talon .l4{font-size:33px}.cu-talon .l5,.cu-talon .l6{font-size:26px}.cu-talon .l7{font-size:23px}
+  .cu-papel{padding:14px 13px 12px 14px}
+  .cu-pie{gap:6px;font-size:12.5px}
 }
 @media (max-width:360px){.canal{padding:32px 20px}.canal>*{min-width:0}.canal .tg.grande{padding:0 14px;font-size:14.5px}}
