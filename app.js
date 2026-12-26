@@ -661,11 +661,11 @@ function pintarML(q, d) {
   const filas = filasFiltro(d);
   $('#ml-filtros').innerHTML = filas.map((f) => `<div class="ml-fila" role="group" aria-label="${esc(f.nombre)}"><span class="ml-etq">${esc(f.nombre)}</span><div class="ml-chips">
     ${f.valores.map((x) => `<button type="button" class="chip ${filtrosML[f.id] === x.v ? 'activo' : ''}" data-f="${esc(f.id)}" data-v="${esc(x.v)}" aria-pressed="${filtrosML[f.id] === x.v}">${esc(x.v)}${x.n ? `<small>${x.n}</small>` : ''}</button>`).join('')}</div></div>`).join('');
-  const lista = d.resultados.filter((x) => Object.entries(filtrosML).every(([k, v]) => valorDe(x, k) === v));
+  const visibles = d.resultados.filter((x) => Object.entries(filtrosML).every(([k, v]) => valorDe(x, k) === v));
   const activos = Object.keys(filtrosML).length;
   const cat = texto(d.categoria, 50);
-  $('#ml-cuenta').innerHTML = `${lista.length} producto${lista.length === 1 ? '' : 's'}${cat ? ` en ${esc(cat)}` : ''} · catálogo oficial${activos ? ` · <button type="button" data-sinfiltros>Quitar filtros</button>` : filas.length ? ' · Filtrá para encontrar el tuyo' : ''}`;
-  $('#ml-grilla').innerHTML = lista.map(tarjetaML).join('') || '<p class="ml-nada">No encontramos productos con esos filtros.</p>';
+  $('#ml-cuenta').innerHTML = `${visibles.length} producto${visibles.length === 1 ? '' : 's'}${cat ? ` en ${esc(cat)}` : ''} · catálogo oficial${activos ? ` · <button type="button" data-sinfiltros>Quitar filtros</button>` : filas.length ? ' · Filtrá para encontrar el tuyo' : ''}`;
+  $('#ml-grilla').innerHTML = visibles.map(tarjetaML).join('') || '<p class="ml-nada">No encontramos productos con esos filtros.</p>';
   bloque.hidden = false;
   // si no hay ofertas elegidas para lo buscado, los resultados de Mercado Libre pasan al frente
   const sinPropias = !filtradas().length;
@@ -692,7 +692,7 @@ async function buscarML(q) {
     const r = await fetch(`${API}/buscar?q=${encodeURIComponent(q)}${modo ? `&ia=${modo}` : ''}`, {signal: pedidoML.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
     const d = r.ok ? await r.json() : null;
     cacheML.set(clave, d);
-    if ($('#q').value.trim().slice(0, 80) === q) pintarML(q, d);
+    if ($('#q').value.trim().slice(0, 80) === q) { try { pintarML(q, d); } catch (err) { console.error(err); } }
   } catch (e) {
     if (e.name === 'AbortError') return;
     cacheML.set(clave, null);
