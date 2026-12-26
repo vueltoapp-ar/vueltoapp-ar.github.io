@@ -161,10 +161,11 @@ function pintar() {
   estadoLimpiar();
   $('#carrusel').hidden = false;
   const l = filtradas();
-  const q = $('#q').value.trim().slice(0, 60);
-  const esperando = !l.length && q.length >= 3 && !cacheML.has(q);
+  const q = $('#q').value.trim().slice(0, 80);
+  const esperando = !l.length && q.length >= 3 && !cacheML.has(claveML(q));
   $('#grilla').innerHTML = l.length ? l.map(tarjeta).join('')
-    : esperando ? cargando(`Buscando «${q}» en Mercado Libre`, 'Traemos productos reales con fotos y ficha técnica.')
+    : esperando ? (modoML(q) === '1' ? cargando('Entendiendo lo que buscás', 'Lo traducimos al producto exacto y lo buscamos en Mercado Libre.')
+      : cargando(`Buscando «${q}» en Mercado Libre`, 'Traemos productos reales con fotos y ficha técnica.'))
     : ofertas.length ? vacioBusqueda()
     : '<div class="vacio"><b>Las ofertas de hoy están por salir.</b>Sumate al canal de Telegram y te llegan apenas las publicamos.</div>';
   $('#grilla').classList.toggle('sola', !l.length);
@@ -603,6 +604,12 @@ function vacioBusqueda() {
 const API = 'https://vuelto.vueltoapp-ar.workers.dev';
 const cacheML = new Map(), detallesML = new Map();
 let pedidoML = null, tBusca, filtrosML = {}, actualML = null;
+const literales = new Set();  // búsquedas que la persona pidió «tal cual», sin interpretar
+// ¿lo describió con sus palabras en vez de nombrarlo? entonces lo interpreta la IA antes de buscar
+const descriptiva = (q) => { const t = norm(q), w = t.split(/\s+/).filter(Boolean); return w.length >= 4 || /^(algo|necesito|quiero|busco|regalo|alguna? cosa|cosa)\b/.test(t) || /\b(para que|que sirva|que me|que se|que no)\b/.test(t); };
+const modoML = (q) => literales.has(q) ? '0' : descriptiva(q) ? '1' : '';
+const claveML = (q) => q + '|' + modoML(q);
+const EJEMPLOS = ['algo para que no se enfríe el mate', 'regalo para alguien que ama cocinar', 'lo que se enchufa en el auto para cargar el celu', 'perfume para mi viejo que huela fresco', 'algo para hacer ejercicio en casa'];
 const cargando = (titulo, sub = '') => `<div class="cargando" role="status"><span class="rueda" aria-hidden="true"></span><b>${esc(titulo)}…</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
 const esqueleto = (n) => Array.from({length: n}, () => '<div class="ml-tarjeta esqueleto" aria-hidden="true"><div class="img"></div><div class="cuerpo"><i></i><i></i><i class="corta"></i></div></div>').join('');
 function tarjetaML(x) {
@@ -637,8 +644,15 @@ const valorDe = (x, id) => id === 'marca' ? x.marca : id === 'tienda' ? x.tienda
 function pintarML(q, d) {
   const bloque = $('#ml-bloque');
   if (!d || !Array.isArray(d.resultados) || !d.resultados.length) { bloque.hidden = true; actualML = null; pintar(); return; }
+  if (actualML !== d && d.ia && d.ia.genero && !Object.keys(filtrosML).length) {  // «perfume para mi viejo» → ya filtrado por Hombre
+    const g = (d.filtros || []).find((f) => f.id === 'GENDER');
+    if (g && (g.valores || []).some((x) => x.v === d.ia.genero)) filtrosML.GENDER = d.ia.genero;
+  }
   actualML = d;
-  $('#ml-titulo').innerHTML = `«<span class="q">${esc(q)}</span>» en Mercado Libre`;
+  const mostrado = texto(d.ia ? d.termino : q, 80);
+  $('#ml-titulo').innerHTML = `«<span class="q">${esc(mostrado)}</span>» en Mercado Libre`;
+  $('#ml-ia').innerHTML = d.ia ? `<b>Entendimos:</b> ${esc(texto(d.ia.entendimos, 140) || `buscás ${mostrado}.`)} <button type="button" data-literal>Buscar «${esc(texto(q, 60))}» tal cual</button>` : '';
+  $('#ml-ia').hidden = !d.ia;
   const todos = urlSegura(d.busqueda, /^listado\.mercadolibre\.com\.ar$/);
   $('#ml-todos').hidden = !todos; if (todos) $('#ml-todos').href = todos;
   const filas = filasFiltro(d);
@@ -646,7 +660,8 @@ function pintarML(q, d) {
     ${f.valores.map((x) => `<button type="button" class="chip ${filtrosML[f.id] === x.v ? 'activo' : ''}" data-f="${esc(f.id)}" data-v="${esc(x.v)}" aria-pressed="${filtrosML[f.id] === x.v}">${esc(x.v)}${x.n ? `<small>${x.n}</small>` : ''}</button>`).join('')}</div></div>`).join('');
   const lista = d.resultados.filter((x) => Object.entries(filtrosML).every(([k, v]) => valorDe(x, k) === v));
   const activos = Object.keys(filtrosML).length;
-  $('#ml-cuenta').innerHTML = `${lista.length} producto${lista.length === 1 ? '' : 's'} del catálogo oficial${activos ? ` · <button type="button" data-sinfiltros>Quitar filtros</button>` : filas.length ? ' · Filtrá para encontrar el tuyo' : ''}`;
+  const cat = texto(d.categoria, 50);
+  $('#ml-cuenta').innerHTML = `${lista.length} producto${lista.length === 1 ? '' : 's'}${cat ? ` en ${esc(cat)}` : ''} · catálogo oficial${activos ? ` · <button type="button" data-sinfiltros>Quitar filtros</button>` : filas.length ? ' · Filtrá para encontrar el tuyo' : ''}`;
   $('#ml-grilla').innerHTML = lista.map(tarjetaML).join('') || '<p class="ml-nada">No encontramos productos con esos filtros.</p>';
   bloque.hidden = false;
   // si no hay ofertas elegidas para lo buscado, los resultados de Mercado Libre pasan al frente
@@ -656,27 +671,29 @@ function pintarML(q, d) {
   bloque.classList.toggle('solo', sinPropias);
 }
 async function buscarML(q) {
-  q = q.trim().slice(0, 60);
+  q = q.trim().slice(0, 80);
   if (q.length < 3) { $('#ml-bloque').hidden = true; return; }
-  if (cacheML.has(q)) return pintarML(q, cacheML.get(q));
+  const clave = claveML(q), modo = modoML(q);
+  if (cacheML.has(clave)) return pintarML(q, cacheML.get(clave));
   if (pedidoML) pedidoML.abort();
   pedidoML = new AbortController();
   const propias = filtradas().length > 0;
   if (propias) {  // con ofertas propias arriba, abajo se ve que sigue buscando
     $('#ml-bloque').hidden = false; $('#ml-bloque').classList.remove('solo');
     $('#ml-titulo').innerHTML = `También en Mercado Libre: «<span class="q">${esc(q)}</span>»`;
-    $('#ml-cuenta').innerHTML = '<span class="rueda chica" aria-hidden="true"></span> Buscando en el catálogo…';
+    $('#ml-ia').hidden = true;
+    $('#ml-cuenta').innerHTML = `<span class="rueda chica" aria-hidden="true"></span> ${modo === '1' ? 'Entendiendo lo que buscás…' : 'Buscando en el catálogo…'}`;
     $('#ml-filtros').innerHTML = ''; $('#ml-grilla').innerHTML = esqueleto(4);
   }
   try {
-    const r = await fetch(`${API}/buscar?q=${encodeURIComponent(q)}`, {signal: pedidoML.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
+    const r = await fetch(`${API}/buscar?q=${encodeURIComponent(q)}${modo ? `&ia=${modo}` : ''}`, {signal: pedidoML.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
     const d = r.ok ? await r.json() : null;
-    cacheML.set(q, d);
-    if ($('#q').value.trim().slice(0, 60) === q) pintarML(q, d);
+    cacheML.set(clave, d);
+    if ($('#q').value.trim().slice(0, 80) === q) pintarML(q, d);
   } catch (e) {
     if (e.name === 'AbortError') return;
-    cacheML.set(q, null);
-    if ($('#q').value.trim().slice(0, 60) === q) pintarML(q, null);
+    cacheML.set(clave, null);
+    if ($('#q').value.trim().slice(0, 80) === q) pintarML(q, null);
   }
 }
 $('#ml-filtros').addEventListener('click', (e) => {
@@ -686,6 +703,19 @@ $('#ml-filtros').addEventListener('click', (e) => {
   pintarML(actualML.q || $('#q').value.trim(), actualML);
 });
 $('#ml-cuenta').addEventListener('click', (e) => { if (e.target.closest('[data-sinfiltros]') && actualML) { filtrosML = {}; pintarML(actualML.q, actualML); } });
+$('#ml-ia').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-literal]')) return;
+  const q = $('#q').value.trim().slice(0, 80); literales.add(q); filtrosML = {}; pintar(); buscarML(q);
+});
+$('#describi').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ejemplo]'); if (!b) return;
+  $('#q').value = b.dataset.ejemplo; filtrosML = {}; pintar(); buscarML(b.dataset.ejemplo);
+  $('#ofertas').scrollIntoView({behavior: 'smooth'});
+});
+(function rotarEjemplo() {  // el ejemplo de la portada va cambiando
+  const b = $('#describi [data-ejemplo]'); if (!b || QUIETO) return;
+  let i = 0; setInterval(() => { if (document.hidden) return; i = (i + 1) % EJEMPLOS.length; b.dataset.ejemplo = EJEMPLOS[i]; b.textContent = `«${EJEMPLOS[i]}»`; }, 5000);
+})();
 $('#ml-grilla').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ml]'); if (!b || !actualML) return;
   const x = actualML.resultados.find((r) => r.id === b.dataset.ml); if (x) abrirML(x);
@@ -801,11 +831,11 @@ function estadoLimpiar() {
 }
 $('#borrar').addEventListener('click', () => { $('#q').value = ''; filtrosML = {}; pintar(); $('#ml-bloque').hidden = true; $('#q').focus(); });
 $('#limpiar').addEventListener('click', () => { $('#q').value = ''; $('#orden').value = 'pct'; $('#ml-bloque').hidden = true; elegirRubro(''); });
-if (innerWidth < 520) $('#q').placeholder = 'Buscá: tablet, perfume, PS5';
+if (innerWidth < 520) $('#q').placeholder = 'Buscá o describí lo que necesitás';
 $('#q').addEventListener('input', () => {
   filtrosML = {}; pintar(); clearTimeout(tBusca);
-  const q = $('#q').value.trim().slice(0, 60);
-  if (cacheML.has(q)) buscarML(q); else tBusca = setTimeout(() => buscarML($('#q').value), 350);
+  const q = $('#q').value.trim().slice(0, 80);
+  if (cacheML.has(claveML(q))) buscarML(q); else tBusca = setTimeout(() => buscarML($('#q').value), descriptiva(q) ? 700 : 350);
 });
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
