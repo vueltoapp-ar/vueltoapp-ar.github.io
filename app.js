@@ -42,7 +42,7 @@ function limpiar(o) {
   const ficha = Array.isArray(o.ficha) ? o.ficha.slice(0, 12).map((f) => Array.isArray(f) ? [texto(f[0], 40), texto(String(f[1] ?? ''), 80)] : null).filter((f) => f && f[0] && f[1]) : [];
   const historial = puntos(o.historial);
   return { id: texto(o.id, 40).replace(/[^\w-]/g, ''), nombre: texto(o.nombre, 160), titulo: texto(o.titulo, 120), ahora, pct, antes: num(o.antes, 1e9),
-    cuotas: num(o.cuotas, 48), envio: texto(o.envio, 60) || null, rubro: texto(o.rubro, 30), link, fotos, foto: fotos[0], fecha: texto(o.fecha, 10),
+    cuotas: num(o.cuotas, 48), envio: texto(o.envio, 60) || null, rubro: texto(o.rubro, 30), link, conEnvio: /^MLA\d{6,14}$/.test(o.publicacion || '') || new URL(link).hostname === 'articulo.mercadolibre.com.ar', fotos, foto: fotos[0], fecha: texto(o.fecha, 10),
     datos: lista(o.datos, 6, 120), frase: texto(o.frase, 220), ficha, garantia: texto(o.garantia, 80), incluye: texto(o.incluye, 120), ideal: texto(o.ideal, 120), historial };
 }
 const RUBROS = {'tecnología':'Tecnología','belleza':'Belleza','hogar':'Hogar','deportes':'Deportes','moda':'Moda','juguetes':'Juguetes','videojuegos':'Videojuegos','ofertas':'Otros'};
@@ -254,6 +254,7 @@ function abrir(o) {
       <div class="precio"><span class="ahora">${pesos(o.ahora)}</span>${o.antes && o.antes > o.ahora ? `<span class="antes">${pesos(o.antes)}</span>` : ''}</div>
       ${o.frase ? `<p class="d-frase">${esc(o.frase)}</p>` : ''}
       ${cond.length ? `<div class="d-condiciones">${cond.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
+      ${o.conEnvio ? formEnvio() : ''}
       ${analisis(o, 'grande')}
       ${o.datos.length ? `<p class="d-titulo-lista">Lo que tenés que saber</p><div class="d-lista">${o.datos.map((d) => { const k = d.indexOf(':'); return k > 0 ? fila(d.slice(0, k), d.slice(k + 1).trim()) : `<div><b style="text-align:left">${esc(d)}</b></div>`; }).join('')}</div>` : ''}
       ${o.ficha.length ? `<p class="d-titulo-lista">Ficha técnica</p><div class="d-lista">${o.ficha.map(([k, v]) => fila(k, v)).join('')}</div>` : ''}
@@ -268,6 +269,44 @@ function abrir(o) {
   const hist = $('.an', $('#detalle-hoja'));
   if (hist) { hist.classList.remove('dibujado'); requestAnimationFrame(() => requestAnimationFrame(() => hist.classList.add('dibujado'))); }
   mostrarDetalle('#' + o.id);
+  if (o.conEnvio) armarEnvio(o);
+}
+
+// ---------- costo y fecha de entrega en el código postal de cada persona (lo calcula Mercado Libre) ----------
+const guardado = {leer() { try { return localStorage.getItem('cp') || ''; } catch { return ''; } }, poner(v) { try { localStorage.setItem('cp', v); } catch { /* sin memoria: se escribe de nuevo */ } }};
+const CP = /^[1-9]\d{3}$/;
+const formEnvio = () => `<div class="d-envio"><form id="envio" novalidate><label for="cp"><b>¿Cuánto sale y cuándo te llega?</b></label>
+  <div><input id="cp" inputmode="numeric" autocomplete="postal-code" maxlength="4" placeholder="Código postal"><button type="submit">Calcular</button></div></form><div id="envio-res" aria-live="polite"></div></div>`;
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const diaEntrega = (f) => `${DIAS[new Date(f + 'T12:00:00Z').getUTCDay()]} ${fechaCorta(f)}`;
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+function filaEnvio(nombre, x) {
+  const costo = num(x && x.costo, 1e7);
+  if (costo === null || !FECHA.test(x.desde) || !FECHA.test(x.hasta)) return '';
+  const cuando = x.hasta > x.desde ? `entre el ${diaEntrega(x.desde)} y el ${diaEntrega(x.hasta)}` : `el ${diaEntrega(x.desde)}`;
+  return `<div><span>${nombre}, ${cuando}</span><b>${costo ? pesos(costo) : 'Gratis'}</b></div>`;
+}
+function armarEnvio(o) {
+  const form = $('#envio'), campo = $('#cp'), res = $('#envio-res');
+  const calcular = async () => {
+    const cp = campo.value.trim();
+    if (!CP.test(cp)) { res.innerHTML = '<p>Escribí los 4 números de tu código postal.</p>'; return; }
+    guardado.poner(cp);
+    res.innerHTML = '<p>Calculando…</p>';
+    let html = '<p>No pudimos calcularlo ahora. Lo ves en Mercado Libre antes de pagar.</p>';
+    try {
+      const r = await fetch(`${API}/envio?id=${encodeURIComponent(o.id)}&cp=${cp}`, {credentials: 'omit', referrerPolicy: 'no-referrer'});
+      if (r.ok) {
+        const j = await r.json(), de = (a) => (Array.isArray(a) ? a.slice(0, 2) : []);
+        const filas = de(j.domicilio).map((x) => filaEnvio('A tu casa', x)).join('') + de(j.retiro).slice(0, 1).map((x) => filaEnvio('Retirás en un punto', x)).join('');
+        html = filas ? `<div class="d-lista">${filas}</div><p>Calculado por Mercado Libre para el código postal ${cp}.</p>` : '<p>Mercado Libre no informa envíos de esta publicación a ese código postal.</p>';
+      }
+    } catch { /* queda el aviso */ }
+    if (res.isConnected && campo.value.trim() === cp) res.innerHTML = html;
+  };
+  form.addEventListener('submit', (e) => { e.preventDefault(); calcular(); });
+  campo.value = guardado.leer();
+  if (CP.test(campo.value)) calcular();
 }
 function mostrarDetalle(hash) {
   $('#detalle').hidden = false;
