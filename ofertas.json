@@ -112,10 +112,6 @@
 "frase": null,
 "ficha": [
 [
-"Marca",
-"Samsung"
-],
-[
 "Tamaño de la pantalla",
 "8.7 \""
 ],
@@ -126,10 +122,6 @@
 [
 "Cantidad de cámaras traseras",
 "1"
-],
-[
-"Orígen del dato del paquete de fábrica",
-"CERTIFIED_MEASUREMENT"
 ],
 [
 "Cantidad de cámaras frontales",
@@ -158,6 +150,14 @@
 [
 "Capacidad de la batería",
 "5100 mAh"
+],
+[
+"Resoluciones de las cámaras traseras",
+"8 Mpx"
+],
+[
+"Resolución de las cámaras frontales",
+"5MP"
 ]
 ],
 "garantia": null,
