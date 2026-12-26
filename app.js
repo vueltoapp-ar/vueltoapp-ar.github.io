@@ -901,17 +901,23 @@ $('#q').addEventListener('input', () => {
 $('#orden').addEventListener('input', pintar);
 $('#buscador').addEventListener('submit', (e) => { e.preventDefault(); pintar(); clearTimeout(tBusca); buscarML($('#q').value); $('#ofertas').scrollIntoView({behavior: 'smooth'}); });
 const traer = (archivo, vacio) => fetch(archivo + '?v=' + Date.now(), {credentials: 'omit', cache: 'no-store'}).then((r) => r.ok ? r.json() : vacio).catch(() => vacio);
-// cupones que publicó hoy el canal oficial: duran un día, así que los de otra fecha no se muestran
+// cupones del canal oficial: hasta su fecha de fin o, si no la dice, 5 días y avisando cuándo se publicó
 function armarCupones(c) {
   const hoy = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);  // día argentino
-  if (!c || c.fecha !== hoy || !Array.isArray(c.cupones)) return;
+  const limite = new Date(Date.parse(hoy) - 5 * 864e5).toISOString().slice(0, 10), esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f || '');
+  if (!c || !Array.isArray(c.cupones)) return;
   const filas = c.cupones.slice(0, 6).map((x) => {
+    if (!x || !esFecha(x.fecha) || (esFecha(x.vence) ? x.vence < hoy : x.fecha < limite)) return '';
+    const plazo = x.vence === hoy ? 'Solo por hoy' : esFecha(x.vence) ? 'Hasta el ' + fechaCorta(x.vence) : `Publicado el ${fechaCorta(x.fecha)}, sin fecha de fin`;
+    const productos = urlSegura(x.link, /^listado\.mercadolibre\.com\.ar$/);
     const codigo = /^[A-Z0-9]{4,24}$/.test(x && x.codigo) ? x.codigo : null, monto = num(x && x.monto, 1e8), minimo = num(x && x.minimo, 1e9), pct = num(x && x.pct, 99), tope = num(x && x.tope, 1e8);
     if (!codigo || !(monto && minimo || pct)) return '';
-    return `<button type="button" class="cupon" data-codigo="${codigo}"><span><b>${monto ? pesos(monto) : pct + '%'} OFF</b><small>${monto ? 'En compras desde ' + pesos(minimo) : esc([texto(x.para, 60), minimo ? 'desde ' + pesos(minimo) : '', tope ? 'tope ' + pesos(tope) : ''].filter(Boolean).join(' · '))}</small></span><span class="cupon-codigo">${codigo}<i>Copiar</i></span></button>`;
+    return `<div class="cupon-caja"><button type="button" class="cupon" data-codigo="${codigo}"><span><b>${monto ? pesos(monto) : pct + '%'} OFF</b><small>${monto ? 'En compras desde ' + pesos(minimo) : esc([texto(x.para, 60), minimo ? 'desde ' + pesos(minimo) : '', tope ? 'tope ' + pesos(tope) : ''].filter(Boolean).join(' · '))}</small><small>${plazo}</small></span><span class="cupon-codigo">${codigo}<i>Copiar</i></span></button>${productos ? `<a class="cupon-link" href="${esc(productos)}" target="_blank" rel="noopener sponsored">Ver productos con este cupón</a>` : ''}</div>`;
   }).join('');
   if (!filas) return;
-  $('#cupones').innerHTML = `<p><b>Cupones de hoy</b> Copiá el código y usalo al pagar en Mercado Libre. Cupos limitados.</p><div class="cupones-fila">${filas}</div>`;
+  $('#cupones').innerHTML = `<p><b>Cupones de Mercado Libre</b> Copiá el código y usalo al pagar. Cupos limitados.</p><div class="cupones-fila">${filas}</div>`;
+  const todos = urlSegura(c.todos, HOSTS_LINK);
+  if (todos) $('#cupones').insertAdjacentHTML('beforeend', `<a class="cupon-link" href="${esc(todos)}" target="_blank" rel="noopener sponsored">Ver todos los cupones en Mercado Libre</a>`);
   $('#cupones').hidden = false;
   $('#cupones').addEventListener('click', async (e) => {
     const b = e.target.closest('.cupon'); if (!b) return;
