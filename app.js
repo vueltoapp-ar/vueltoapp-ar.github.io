@@ -64,7 +64,12 @@ document.addEventListener('error', (e) => {
   const k = Number(im.dataset.k || 0) + 1;
   if (im.src.includes('mlstatic.com') && k < VARIANTES.length) { im.dataset.k = k; im.src = otra(im.src, k); return; }
   const caja = im.closest('[data-quitar]');
+  const enCarril = caja && caja.parentNode.id === 'd-carril';
   if (caja) caja.remove(); else im.style.visibility = 'hidden';
+  if (enCarril) {  // su miniatura se va con ella: si no, cada miniatura de atrás abriría la foto siguiente
+    const m = $(`#d-miniaturas [data-i="${caja.dataset.foto}"]`); if (m) m.remove();
+    marcarFoto();
+  }
 }, true);
 
 // ---------- análisis de precio: historial real si lo tenemos; si no, precio de lista contra hoy (nunca datos inventados) ----------
@@ -324,7 +329,7 @@ function galeria(fotos, nombre) {
   return `<div class="d-galeria">
     <div class="d-visor">
       <div class="d-carril" id="d-carril" tabindex="0" aria-roledescription="carrusel" aria-label="Fotos del producto">
-        ${fs.map((f, i) => `<div class="d-foto" data-quitar>${img(f, `alt="${esc(nombre)}${fs.length > 1 ? ` · foto ${i + 1}` : ''}" ${i ? 'loading="lazy"' : ''}`)}</div>`).join('')}
+        ${fs.map((f, i) => `<div class="d-foto" data-foto="${i}" data-quitar>${img(f, `alt="${esc(nombre)}${fs.length > 1 ? ` · foto ${i + 1}` : ''}" ${i ? 'loading="lazy"' : ''}`)}</div>`).join('')}
       </div>
       ${fs.length > 1 ? `<button class="d-flecha ant" type="button" data-mover="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
       <button class="d-flecha sig" type="button" data-mover="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
@@ -356,6 +361,11 @@ function armarGaleria() {
   let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { fotoI = fotoActual(); marcarFoto(fotoI); }, 120); }, {passive: true});
   c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(fotoI + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(fotoI - 1); } });
   marcarFoto();
+  // el navegador no baja las fotos que quedan fuera del carril hasta que se deslizan: apenas llega la primera (o si tarda),
+  // se piden las demás, así al deslizar ya están y la que no exista no deja un hueco
+  const fotos = c.querySelectorAll('img'), traer = () => fotos.forEach((f) => { f.loading = 'eager'; });
+  if (fotos[0] && fotos[0].complete && fotos[0].naturalWidth) traer();
+  else { if (fotos[0]) fotos[0].addEventListener('load', traer, {once: true}); setTimeout(traer, 2500); }
 }
 function cerrar(volver = true) {
   if ($('#detalle').hidden) return;
