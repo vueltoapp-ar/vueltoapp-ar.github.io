@@ -334,6 +334,8 @@ function galeria(fotos, nombre) {
       ${fs.length > 1 ? `<button class="d-flecha ant" type="button" data-mover="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
       <button class="d-flecha sig" type="button" data-mover="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
       <div class="d-puntos" id="d-puntos" aria-hidden="true"></div>` : ''}
+      ${fs.length ? `<button class="d-ampliar" type="button" data-ampliar aria-label="Ampliar la foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg></button>
+      <div class="d-lente" id="d-lente" aria-hidden="true"></div><div class="d-ampliada" id="d-ampliada" aria-hidden="true"></div>` : ''}
     </div>
     ${fs.length > 1 ? `<div class="d-miniaturas" id="d-miniaturas">${fs.map((f, i) => `<button type="button" data-i="${i}" class="${i ? '' : 'activa'}" data-quitar aria-label="Ver foto ${i + 1}">${img(f, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
   </div>`;
@@ -359,7 +361,10 @@ function armarGaleria() {
   const c = $('#d-carril'); if (!c) return;
   fotoI = 0;
   let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { fotoI = fotoActual(); marcarFoto(fotoI); }, 120); }, {passive: true});
-  c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(fotoI + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(fotoI - 1); } });
+  c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(fotoI + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(fotoI - 1); } if (e.key === 'Enter') { e.preventDefault(); abrirVisor(); } });
+  armarLente(c);
+  c.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && e.cancelable) { e.preventDefault(); abrirVisor(); tocarVisor(e); } }, {passive: false});
+  for (const t of ['touchmove', 'touchend', 'touchcancel']) c.addEventListener(t, (e) => { if (visorAbierto()) tocarVisor(e); }, {passive: false});
   marcarFoto();
   // el navegador no baja las fotos que quedan fuera del carril hasta que se deslizan: apenas llega la primera (o si tarda),
   // se piden las demás, así al deslizar ya están y la que no exista no deja un hueco
@@ -367,8 +372,176 @@ function armarGaleria() {
   if (fotos[0] && fotos[0].complete && fotos[0].naturalWidth) traer();
   else { if (fotos[0]) fotos[0].addEventListener('load', traer, {once: true}); setTimeout(traer, 2500); }
 }
+
+// ---------- zoom de las fotos ----------
+// con mouse: una lente marca la zona y al costado se ve ampliada, sobre la columna de datos
+function armarLente(c) {
+  const visor = c.parentNode, lente = $('#d-lente'), panel = $('#d-ampliada');
+  if (!lente || !panel) return;
+  const quitar = () => visor.classList.remove('con-lente');
+  c.addEventListener('pointermove', (e) => {
+    const foto = e.target.closest('.d-foto'), f = foto && $('img', foto), info = $('#detalle-hoja .d-info');
+    if (e.pointerType !== 'mouse' || !f || !f.naturalWidth || !info) return quitar();
+    const v = visor.getBoundingClientRect(), i = info.getBoundingClientRect(), r = f.getBoundingClientRect();
+    if (i.left < v.right || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return quitar();  // en una columna no hay costado: se amplía con un clic
+    const W = i.width - 32, H = v.height, z = Math.min(3, Math.max(2.2, f.naturalWidth / r.width));
+    const lw = Math.min(r.width, W / z), lh = Math.min(r.height, H / z);
+    const x = Math.min(r.width - lw, Math.max(0, e.clientX - r.left - lw / 2)), y = Math.min(r.height - lh, Math.max(0, e.clientY - r.top - lh / 2));
+    Object.assign(lente.style, {width: lw + 'px', height: lh + 'px', transform: `translate(${r.left - v.left + x}px,${r.top - v.top + y}px)`});
+    Object.assign(panel.style, {left: i.left - v.left + 16 + 'px', width: W + 'px'});
+    let g = panel.firstElementChild;
+    if (!g || g.src !== f.src) { panel.innerHTML = img(f.src); g = panel.firstElementChild; }
+    Object.assign(g.style, {width: r.width * z + 'px', height: r.height * z + 'px',
+      transform: `translate(${Math.max(0, (W - r.width * z) / 2) - x * z}px,${Math.max(0, (H - r.height * z) / 2) - y * z}px)`});
+    visor.classList.add('con-lente');
+  });
+  c.addEventListener('pointerleave', quitar);
+  c.addEventListener('scroll', quitar, {passive: true});
+}
+
+// en el celular (o con un clic): la foto a pantalla completa, con pellizco, doble toque y arrastre
+const ZOOM = {max: 4, toque: 2.5};
+const vz = {i: 0, s: 1, x: 0, y: 0, gesto: null, toque: null, foco: null, saltear: false};
+const visorAbierto = () => { const v = $('#visor'); return !!v && !v.hidden; };
+function crearVisor() {
+  $('#detalle').insertAdjacentHTML('beforeend', `<div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Foto ampliada" hidden>
+    <div class="vz-escena" id="vz-escena"><div class="vz-tira" id="vz-tira"></div></div>
+    <span class="vz-cuenta" id="vz-cuenta" aria-live="polite"></span>
+    <button class="cerrar" type="button" data-vz="cerrar" aria-label="Cerrar la foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="d-flecha ant" type="button" data-vz="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button class="d-flecha sig" type="button" data-vz="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+    <p class="vz-ayuda"><span class="con-dedo">Pellizcá o tocá dos veces para acercar</span><span class="con-mouse">Hacé clic para acercar</span></p>
+  </div>`);
+  const v = $('#visor'), escena = $('#vz-escena');
+  v.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-vz]'); if (!b) return;
+    if (b.dataset.vz === 'cerrar') cerrarVisor(); else pasarVisor(Number(b.dataset.vz));
+  });
+  v.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') pasarVisor(1);
+    if (e.key === 'ArrowLeft') pasarVisor(-1);
+    if (e.key === '+') acercar(vz.s * 1.5);
+    if (e.key === '-') acercar(vz.s / 1.5);
+  });
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) escena.addEventListener(t, tocarVisor, {passive: false});
+  escena.addEventListener('wheel', (e) => { e.preventDefault(); acercar(vz.s * Math.exp(-e.deltaY / 400), punto(e), true); }, {passive: false});
+  escena.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    e.preventDefault(); escena.setPointerCapture(e.pointerId); vz.gesto = {tipo: 'mouse', p: punto(e), x: vz.x, y: vz.y, movio: false};
+  });
+  escena.addEventListener('pointermove', (e) => {
+    const g = vz.gesto; if (!g || g.tipo !== 'mouse') return;
+    const p = punto(e); if (Math.hypot(p.x - g.p.x, p.y - g.p.y) > 5) g.movio = true;
+    if (g.movio) { vz.x = g.x + p.x - g.p.x; vz.y = g.y + p.y - g.p.y; pintarVisor(true); }
+  });
+  escena.addEventListener('pointerup', (e) => {
+    const g = vz.gesto; if (!g || g.tipo !== 'mouse') return;
+    vz.gesto = null; if (!g.movio) acercar(vz.s > 1 ? 1 : ZOOM.toque, punto(e));
+  });
+  escena.addEventListener('pointercancel', (e) => { if (e.pointerType === 'mouse') vz.gesto = null; });
+  addEventListener('resize', () => { if (visorAbierto()) acercar(1); });
+}
+function abrirVisor() {
+  const fotos = $$('#d-carril .d-foto img'); if (!fotos.length || visorAbierto()) return;
+  if (!$('#visor')) crearVisor();
+  // las mismas direcciones que ya cargaron en la galería: no se vuelve a probar variante por variante
+  $('#vz-tira').innerHTML = fotos.map((f) => `<div class="vz-foto">${img(f.src, `data-k="${Number(f.dataset.k || 0)}" draggable="false"`)}</div>`).join('');
+  Object.assign(vz, {i: Math.min(fotoI, fotos.length - 1), s: 1, x: 0, y: 0, gesto: null, toque: null, foco: document.activeElement});
+  const v = $('#visor');
+  v.classList.toggle('una', fotos.length < 2); v.classList.remove('usado'); v.hidden = false;
+  $('.d-visor').classList.remove('con-lente');
+  $('#detalle-hoja').inert = true;
+  $('[data-vz="cerrar"]', v).focus({preventScroll: true});
+  history.pushState({visor: true}, '', location.hash);  // el botón Atrás del celular cierra la foto, no la oferta
+  pintarVisor(true);
+}
+function cerrarVisor(volver = true) {
+  if (!visorAbierto()) return;
+  $('#visor').hidden = true; $('#detalle-hoja').inert = false; vz.gesto = null;
+  if (volver) { vz.saltear = true; history.back(); }
+  irFoto(vz.i, false);
+  const f = vz.foco && vz.foco.isConnected ? vz.foco : $('#detalle-hoja');
+  f.focus({preventScroll: true});
+}
+const punto = (e) => { const r = $('#vz-escena').getBoundingClientRect(); return {x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2}; };
+// la foto nunca se va del borde: se mueve solo lo que sobresale de la pantalla
+function limitar() {
+  const e = $('#vz-escena'), f = $$('#vz-tira img')[vz.i], W = e.clientWidth, H = e.clientHeight;
+  const cs = f && f.naturalWidth ? Math.min(f.clientWidth / f.naturalWidth, f.clientHeight / f.naturalHeight) : 0;
+  const mx = Math.max(0, ((cs ? f.naturalWidth * cs : W) * vz.s - W) / 2), my = Math.max(0, ((cs ? f.naturalHeight * cs : H) * vz.s - H) / 2);
+  vz.x = Math.min(mx, Math.max(-mx, vz.x)); vz.y = Math.min(my, Math.max(-my, vz.y));
+}
+function pintarVisor(seco = false, dx = 0, dy = 0) {
+  limitar();
+  const v = $('#visor'), fs = $$('#vz-tira img');
+  v.classList.toggle('seco', seco); v.classList.toggle('cerca', vz.s > 1);
+  if (vz.s > 1) v.classList.add('usado');
+  $('#vz-tira').style.transform = `translate(calc(${-100 * vz.i}% + ${dx}px),${dy}px)`;
+  fs.forEach((f, k) => { f.style.transform = k === vz.i ? `translate(${vz.x}px,${vz.y}px) scale(${vz.s})` : ''; });
+  v.style.setProperty('--fondo-visor', String(1 - Math.min(.6, Math.abs(dy) / 400)));
+  const t = `${vz.i + 1} de ${fs.length}`; if ($('#vz-cuenta').textContent !== t) $('#vz-cuenta').textContent = t;
+}
+function acercar(s, p = {x: 0, y: 0}, seco = false) {
+  s = Math.min(ZOOM.max, Math.max(1, s));
+  vz.x = p.x - (p.x - vz.x) * s / vz.s; vz.y = p.y - (p.y - vz.y) * s / vz.s; vz.s = s;
+  pintarVisor(seco);
+}
+function pasarVisor(d) {
+  const n = $$('#vz-tira img').length;
+  vz.i = Math.min(n - 1, Math.max(0, vz.i + d)); vz.s = 1; vz.x = vz.y = 0;
+  pintarVisor();
+}
+function tocarVisor(e) {
+  if (e.cancelable) e.preventDefault();
+  const ts = [...e.touches].map(punto), g = vz.gesto;
+  if (e.type === 'touchcancel') { vz.gesto = null; pintarVisor(); return; }
+  if (e.type === 'touchstart' || (e.type === 'touchend' && ts.length)) {  // cambia la cantidad de dedos: el gesto sigue desde donde está
+    if (ts.length > 1) {
+      vz.toque = null;
+      vz.gesto = {tipo: 'pellizco', d: Math.hypot(ts[0].x - ts[1].x, ts[0].y - ts[1].y) || 1, m: {x: (ts[0].x + ts[1].x) / 2, y: (ts[0].y + ts[1].y) / 2}, s: vz.s, x: vz.x, y: vz.y};
+      pintarVisor(true);
+    } else vz.gesto = {tipo: 'dedo', p: ts[0], x: vz.x, y: vz.y, t: Date.now(), movio: e.type === 'touchend', eje: '', dx: 0, dy: 0};
+    return;
+  }
+  if (!g) return;
+  if (e.type === 'touchmove') {
+    if (g.tipo === 'pellizco' && ts.length > 1) {
+      const d = Math.hypot(ts[0].x - ts[1].x, ts[0].y - ts[1].y), m = {x: (ts[0].x + ts[1].x) / 2, y: (ts[0].y + ts[1].y) / 2};
+      vz.s = Math.min(ZOOM.max, Math.max(1, g.s * d / g.d));
+      vz.x = m.x - (g.m.x - g.x) * vz.s / g.s; vz.y = m.y - (g.m.y - g.y) * vz.s / g.s;
+      pintarVisor(true);
+    } else if (g.tipo === 'dedo') {
+      const dx = ts[0].x - g.p.x, dy = ts[0].y - g.p.y;
+      if (!g.movio && Math.hypot(dx, dy) < 10) return;
+      g.movio = true;
+      if (vz.s > 1) { vz.x = g.x + dx; vz.y = g.y + dy; pintarVisor(true); return; }
+      if (!g.eje) g.eje = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      const n = $$('#vz-tira img').length, borde = (vz.i === 0 && dx > 0) || (vz.i === n - 1 && dx < 0);
+      g.dx = g.eje === 'x' ? (borde ? dx / 3 : dx) : 0; g.dy = g.eje === 'y' ? Math.max(0, dy) : 0;
+      pintarVisor(true, g.dx, g.dy);
+    }
+    return;
+  }
+  // se levantó el último dedo
+  vz.gesto = null;
+  if (g.tipo !== 'dedo') { pintarVisor(); return; }
+  const rapido = Date.now() - g.t < 300;
+  if (!g.movio) {
+    const u = vz.toque;
+    if (u && Date.now() - u.t < 320 && Math.hypot(u.p.x - g.p.x, u.p.y - g.p.y) < 40) { vz.toque = null; acercar(vz.s > 1 ? 1 : ZOOM.toque, g.p); }
+    else vz.toque = rapido ? {t: Date.now(), p: g.p} : null;
+    return;
+  }
+  if (vz.s > 1) return pintarVisor();
+  if (g.dy > (rapido ? 50 : 120)) return cerrarVisor();
+  if (Math.abs(g.dx) > (rapido ? 40 : Math.min(110, $('#vz-escena').clientWidth / 3))) return pasarVisor(g.dx < 0 ? 1 : -1);
+  pintarVisor();
+}
+
 function cerrar(volver = true) {
   if ($('#detalle').hidden) return;
+  cerrarVisor(false);
   $('#detalle').hidden = true; document.body.style.overflow = '';
   if (volver && location.hash) history.pushState(null, '', location.pathname);
   if (ultimoFoco) ultimoFoco.focus({preventScroll: true});
@@ -400,16 +573,21 @@ $('#detalle').addEventListener('click', (e) => {
   if (m) { irFoto([...m.parentNode.children].indexOf(m)); return; }
   const mv = e.target.closest('[data-mover]');
   if (mv) { irFoto(fotoI + Number(mv.dataset.mover)); return; }
+  if (e.target.closest('[data-ampliar]') || e.target.closest('.d-foto')) { abrirVisor(); return; }
   const lm = e.target.closest('[data-leer]');
   if (lm) { const d = lm.previousElementSibling; d.classList.toggle('abierta'); lm.textContent = d.classList.contains('abierta') ? 'Leer menos' : 'Leer la descripción completa'; }
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (visorAbierto()) cerrarVisor(); else cerrar(); } });
 const desdeHash = () => {
   const id = decodeURIComponent(location.hash.slice(1));
   if (/^p-MLA\d{4,14}$/.test(id)) return abrirML({id: id.slice(2)});
   const o = id && ofertas.find((x) => x.id === id); o ? abrir(o) : cerrar(false);
 };
-addEventListener('popstate', desdeHash);
+addEventListener('popstate', () => {
+  if (vz.saltear) { vz.saltear = false; return; }  // la foto ya se cerró con su botón: la oferta queda como estaba
+  if (visorAbierto()) { cerrarVisor(false); return; }
+  desdeHash();
+});
 
 // ---------- la app imaginada, funcionando dentro del celular ----------
 const visible = new Map();
